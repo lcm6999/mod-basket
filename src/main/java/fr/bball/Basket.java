@@ -40,6 +40,7 @@ public class Basket {
         ITEMS.register(bus);
         ENTITIES.register(bus);
         bus.addListener(this::onglet);
+        Reseau.enregistrer();
     }
 
     private void onglet(BuildCreativeModeTabContentsEvent e) {

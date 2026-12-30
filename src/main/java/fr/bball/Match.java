@@ -119,6 +119,8 @@ public class Match {
             }
             case JEU -> {
                 if (s.getTickCount() % 20 == 0) garderDansLeStade(s);
+                sorties(s);
+                regles(s);
                 if (mode == 0) entrainement(s);
                 else if (jeu(s) == 0) { etat = Etat.FIN; temps = 100; }
             }
@@ -156,6 +158,8 @@ public class Match {
         etat = Etat.JEU;
         sansBallon = 0;
         paniers = 0;
+        dernier = null;
+        oublier();
         if (mode == 0) {
             dire(s, "Entraînement : tire autant que tu veux. Menu (B) pour quitter.");
         } else {
@@ -190,6 +194,150 @@ public class Match {
             p.getInventory().add(ballon);
             sansBallon = 0;
         }
+    }
+
+    /** Dernier joueur à avoir tenu le ballon. */
+    private static UUID dernier;
+
+    private static boolean dehors(double x, double z) {
+        BlockPos c = stade.centre;
+        return Math.abs(x - c.getX() - 0.5) > stade.demiLong + 0.5 || Math.abs(z - c.getZ() - 0.5) > stade.demiLarg + 0.5;
+    }
+
+    /** Sortie : un porteur hors des lignes, ou le ballon qui touche le sol ou les gradins dehors. */
+    private static void sorties(MinecraftServer s) {
+        ItemStack ballon = new ItemStack(Basket.BALLON.get());
+        for (UUID id : joueurs.keySet()) {
+            ServerPlayer p = s.getPlayerList().getPlayer(id);
+            if (p == null || !p.getInventory().contains(ballon)) continue;
+            dernier = id;
+            if (p.onGround() && dehors(p.getX(), p.getZ())) touche(s, p.getX(), p.getZ(), "SORTIE !");
+            return;
+        }
+        BlockPos c = stade.centre;
+        AABB zone = new AABB(c.getX() - stade.murX(), c.getY() - 2, c.getZ() - stade.murZ(),
+                c.getX() + stade.murX() + 1, c.getY() + 20, c.getZ() + stade.murZ() + 1);
+        for (net.minecraft.world.entity.Entity b : s.overworld().getEntitiesOfClass(net.minecraft.world.entity.Entity.class, zone,
+                e -> e instanceof BallonEntity || e instanceof ItemEntity i && i.getItem().is(Basket.BALLON.get()))) {
+            if ((b.onGround() || b.getY() < c.getY() + 0.8) && dehors(b.getX(), b.getZ())) {
+                touche(s, b.getX(), b.getZ(), "SORTIE !");
+                return;
+            }
+        }
+    }
+
+    /** Le ballon va à l'adversaire le plus proche, replacé juste à l'intérieur de la ligne. */
+    private static void touche(MinecraftServer s, double x, double z, String annonce) {
+        BlockPos c = stade.centre;
+        double cx = c.getX() + 0.5, cz = c.getZ() + 0.5;
+        double tx = Math.max(cx - stade.demiLong + 1, Math.min(cx + stade.demiLong - 1, x));
+        double tz = Math.max(cz - stade.demiLarg + 1, Math.min(cz + stade.demiLarg - 1, z));
+        String fautive = dernier == null ? null : joueurs.get(dernier);
+        ServerPlayer choisi = null;
+        double mieux = Double.MAX_VALUE;
+        for (Map.Entry<UUID, String> j : joueurs.entrySet()) {
+            ServerPlayer p = s.getPlayerList().getPlayer(j.getKey());
+            if (p == null || !p.isAlive() || (mode != 0 && j.getValue().equals(fautive))) continue;
+            double d = p.distanceToSqr(tx, c.getY(), tz);
+            if (d < mieux) { mieux = d; choisi = p; }
+        }
+        // personne en face : le joueur disponible reprend le ballon
+        if (choisi == null && dernier != null) choisi = s.getPlayerList().getPlayer(dernier);
+        if (choisi == null) return;
+        commande(s, "clear @a bball:ballon");
+        commande(s, "kill @e[type=item,nbt={Item:{id:\"bball:ballon\"}}]");
+        commande(s, "kill @e[type=bball:ballon_lance]");
+        choisi.teleportTo(s.overworld(), tx, c.getY(), tz, choisi.getYRot(), choisi.getXRot());
+        choisi.getInventory().setItem(0, new ItemStack(Basket.BALLON.get()));
+        dernier = choisi.getUUID();
+        commande(s, "title @a actionbar \"" + annonce + "\"");
+        oublier();
+        commande(s, "execute at @a run playsound minecraft:block.note_block.bit master @p ~ ~ ~ 1 2");
+    }
+
+    /** Règles : reprise de dribble, marcher, 24 secondes. Relâcher R = arrêter le dribble. */
+    private static UUID porteur;
+    private static boolean aDribble, arrete;
+    private static int dribbleTicks, chrono = 480;
+    private static double px, pz, pas;
+    private static String possession;
+
+    private static void oublier() {
+        porteur = null;
+        possession = null;
+        chrono = 480;
+    }
+
+    /** Panier ou cercle touché : les 24 secondes repartent. */
+    static void chronoAZero() { chrono = 480; }
+
+    private static void regles(MinecraftServer s) {
+        ItemStack ballon = new ItemStack(Basket.BALLON.get());
+        ServerPlayer p = null;
+        for (UUID id : joueurs.keySet()) {
+            ServerPlayer q = s.getPlayerList().getPlayer(id);
+            if (q != null && q.getInventory().contains(ballon)) p = q;
+        }
+        if (p == null) porteur = null;
+        if (possession == null && p == null) return;  // personne n'a encore le ballon
+
+        if (p != null) {
+            String equipe = joueurs.get(p.getUUID());
+            if (!equipe.equals(possession)) { possession = equipe; chrono = 480; }
+        }
+        if (--chrono <= 0) {
+            BlockPos c = stade.centre;
+            touche(s, p == null ? c.getX() : p.getX(), p == null ? c.getZ() + stade.demiLarg : p.getZ(), "24 SECONDES !");
+            return;
+        }
+        if (chrono % 20 == 0) commande(s, "title @a actionbar \"Chrono : " + chrono / 20 + " s\"");
+        if (p == null) return;
+
+        if (!p.getUUID().equals(porteur)) {  // nouveau porteur
+            porteur = p.getUUID();
+            aDribble = arrete = false;
+            dribbleTicks = 0;
+            pas = 0;
+            px = p.getX();
+            pz = p.getZ();
+        }
+        boolean tenu = !Reseau.SERVEUR.contains(p.getUUID()) || p.isUsingItem();
+        if (tenu) {
+            if (aDribble && !arrete) {
+                arrete = true;
+                p.displayClientMessage(Component.literal("Dribble arrêté : tire sans redribbler"), true);
+            }
+            pas += Math.hypot(p.getX() - px, p.getZ() - pz);
+            if (pas > 3.5) { touche(s, p.getX(), p.getZ(), "MARCHER !"); return; }
+        } else {
+            if (arrete) { touche(s, p.getX(), p.getZ(), "REPRISE DE DRIBBLE !"); return; }
+            if (++dribbleTicks > 10) aDribble = true;
+            pas = 0;
+        }
+        px = p.getX();
+        pz = p.getZ();
+    }
+
+    /** Fautes : frapper un adversaire sans ballon, ou un tireur. Frapper le porteur reste une interception. */
+    @SubscribeEvent
+    public static void faute(net.minecraftforge.event.entity.living.LivingAttackEvent e) {
+        if (etat != Etat.JEU || mode == 0 || !(e.getEntity() instanceof ServerPlayer victime)
+                || !(e.getSource().getEntity() instanceof ServerPlayer fautif)) return;
+        String a = joueurs.get(fautif.getUUID()), b = joueurs.get(victime.getUUID());
+        if (a == null || b == null || a.equals(b)) return;
+        boolean porte = victime.getInventory().contains(new ItemStack(Basket.BALLON.get()));
+        if (porte && !victime.isUsingItem()) return;
+        e.setCanceled(true);
+        MinecraftServer s = victime.server;
+        commande(s, "clear @a bball:ballon");
+        commande(s, "kill @e[type=item,nbt={Item:{id:\"bball:ballon\"}}]");
+        commande(s, "kill @e[type=bball:ballon_lance]");
+        victime.stopUsingItem();
+        victime.getInventory().setItem(0, new ItemStack(Basket.BALLON.get()));
+        dernier = victime.getUUID();
+        oublier();
+        commande(s, "title @a actionbar \"FAUTE ! Ballon à l'adversaire\"");
+        commande(s, "execute at @a run playsound minecraft:block.note_block.bit master @p ~ ~ ~ 1 2");
     }
 
     static void panierEntrainement(int pts) {
@@ -255,6 +403,8 @@ public class Match {
             t.putFloat("yaw", p.getYRot());
             t.putFloat("pitch", p.getXRot());
             t.putString("jeu", p.gameMode.getGameModeForPlayer().getName());
+            t.put("inv", p.getInventory().save(new net.minecraft.nbt.ListTag()));
+            p.getInventory().clearContent();
             garde.put(RETOUR, t);
             p.getPersistentData().put(Player.PERSISTED_NBT_TAG, garde);
         }
@@ -269,6 +419,10 @@ public class Match {
         p.teleportTo(monde, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("yaw"), t.getFloat("pitch"));
         p.setGameMode(GameType.byName(t.getString("jeu"), GameType.SURVIVAL));
         p.fallDistance = 0;
+        if (t.contains("inv")) {
+            p.getInventory().clearContent();
+            p.getInventory().load(t.getList("inv", 10));
+        }
         garde.remove(RETOUR);
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, garde);
         return true;

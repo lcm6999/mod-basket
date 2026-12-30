@@ -99,7 +99,7 @@ public class BallonEntity extends ThrowableItemProjectile {
                     double nx = (p.x - cx) / d * sens, nz = (p.z - cz) / d * sens;
                     setPos(p.x, cercle + 0.05, p.z);
                     rebond(v.x * 0.4 + nx * 0.12, Math.abs(v.y) * 0.5 + 0.05, v.z * 0.4 + nz * 0.12);
-                    if (!level().isClientSide) PanierBlock.secouer(level(), pos.immutable(), 3);
+                    if (!level().isClientSide) { PanierBlock.secouer(level(), pos.immutable(), 3); Match.chronoAZero(); }
                     return true;
                 }
             }
@@ -124,7 +124,9 @@ public class BallonEntity extends ThrowableItemProjectile {
         int demiLarg = new Stade(mode).demiLarg;
         int pts = Math.hypot(dx, dz) > 12.5 || Math.abs(axeX ? dz : dx) > demiLarg - 1.5 ? 3 : 2;
         PanierBlock.secouer(level(), pos, 1);
-        level().playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1f, 1f);
+        Match.chronoAZero();
+        level().playSound(null, pos, net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
+                new net.minecraft.resources.ResourceLocation("bball", "panier")), SoundSource.BLOCKS, 2f, 1f);
         tomber();
         Match.panierEntrainement(pts);
         var src = s.createCommandSourceStack().withSuppressedOutput();
@@ -134,7 +136,7 @@ public class BallonEntity extends ThrowableItemProjectile {
 
     private void tomber() {
         ItemEntity item = new ItemEntity(level(), getX(), getY(), getZ(), new ItemStack(Basket.BALLON.get()));
-        item.setPickUpDelay(8);
+        item.setPickUpDelay(2);
         item.setGlowingTag(true);
         level().addFreshEntity(item);
         discard();
@@ -157,6 +159,13 @@ public class BallonEntity extends ThrowableItemProjectile {
 
     @Override
     protected void onHitEntity(EntityHitResult hit) {
-        if (!level().isClientSide && hit.getEntity() instanceof Player) tomber();
+        if (level().isClientSide || !(hit.getEntity() instanceof Player j) || j.isSpectator()) return;
+        if (j.getInventory().contains(new ItemStack(Basket.BALLON.get()))) return;
+        if (j.getInventory().getItem(0).isEmpty()) {
+            j.getInventory().setItem(0, new ItemStack(Basket.BALLON.get()));
+            j.getInventory().selected = 0;
+            level().playSound(null, j.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1f, 1f);
+            discard();
+        } else tomber();
     }
 }

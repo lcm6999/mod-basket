@@ -67,6 +67,12 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
     private void dribbler(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float partial) {
         boolean droite = AnimCorps.dribbleADroite(j);
         float h = AnimCorps.hauteurDribble(j, partial);
+        float u = AnimCorps.change(j, partial);
+        float x = droite ? -7 : 7;
+        if (u >= 0) {  // le ballon part de l'autre main, rebondit au milieu et remonte
+            h = Math.abs((float) Math.cos(Math.PI * u));
+            x = -x + 2 * x * u;
+        }
         ModelPart bras = droite ? brasD : brasG;
         ModelPart manche = droite ? mancheD : mancheG;
         plier(bras, -20 - 25 * h, -25 - 30 * h, 0, 0);
@@ -78,7 +84,7 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             manche.render(ps, vc, light, o);
         ps.pushPose();
         // repère du modèle : y vers le bas, les pieds sont à y = 1.5
-        ps.translate((droite ? -7 : 7) / 16f, 1.3f - 0.5f * h, -8 / 16f);
+        ps.translate(x / 16f, 1.3f - 0.5f * h, -8 / 16f);
         ps.scale(0.7f, 0.7f, 0.7f);
         Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE,
                 light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());

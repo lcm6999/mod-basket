@@ -41,7 +41,9 @@ public class AnimCorps {
         var monde = Minecraft.getInstance().level;
         if (e.phase != TickEvent.Phase.END || monde == null) return;
         for (AbstractClientPlayer j : monde.players()) {
-            if (dribble(j) && j.tickCount % 10 == 5)
+            suivreMain(j);
+            if (CHANGE.containsKey(j.getUUID()) ? j.tickCount - CHANGE.get(j.getUUID()) == DUREE_CHANGE / 2
+                    : dribble(j) && j.tickCount % 10 == 5)
                 monde.playLocalSound(j.getX(), j.getY(), j.getZ(), net.minecraft.sounds.SoundEvents.SLIME_BLOCK_HIT,
                         net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.7f, false);
             boolean charge = j.isUsingItem() && j.getUseItem().getItem() == Basket.BALLON.get();
@@ -63,9 +65,34 @@ public class AnimCorps {
         }
     }
 
+    private static final int DUREE_CHANGE = 8;
+    private static final Map<UUID, Boolean> COTE = new HashMap<>();
+    private static final Map<UUID, Integer> CHANGE = new HashMap<>();
+
+    /** Avancement du passage d'une main à l'autre (0 à 1), ou -1 s'il n'y en a pas. */
+    static float change(Player j, float partial) {
+        Integer debut = CHANGE.get(j.getUUID());
+        return debut == null ? -1f : Math.max(0f, Math.min(1f, (j.tickCount + partial - debut) / DUREE_CHANGE));
+    }
+
+    private static void suivreMain(AbstractClientPlayer j) {
+        UUID id = j.getUUID();
+        Integer debut = CHANGE.get(id);
+        if (debut != null && (j.tickCount - debut >= DUREE_CHANGE || j.tickCount < debut)) CHANGE.remove(id);
+        if (!tientBallon(j, InteractionHand.MAIN_HAND) && !tientBallon(j, InteractionHand.OFF_HAND)) {
+            COTE.remove(id);
+            CHANGE.remove(id);
+            return;
+        }
+        boolean droite = dribbleADroite(j);
+        Boolean avant = COTE.put(id, droite);
+        if (avant != null && avant != droite) CHANGE.put(id, j.tickCount);
+    }
+
     /** Le joueur dribble quand il tient le ballon au sol sans être en train de tirer. */
     static boolean dribble(Player j) {
         return !ETATS.containsKey(j.getUUID()) && j.onGround() && !j.isPassenger()
+                && (Reseau.CLIENT.contains(j.getUUID()) || CHANGE.containsKey(j.getUUID()))
                 && (tientBallon(j, InteractionHand.MAIN_HAND) || tientBallon(j, InteractionHand.OFF_HAND));
     }
 

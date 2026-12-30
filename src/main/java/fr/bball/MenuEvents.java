@@ -13,15 +13,22 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "bball", value = Dist.CLIENT)
 public class MenuEvents {
     static final KeyMapping TOUCHE = new KeyMapping("Menu basket", InputConstants.KEY_B, "Basket");
+    static final KeyMapping DRIBBLE = new KeyMapping("Dribbler (maintenir)", InputConstants.KEY_R, "Basket");
     private static boolean aOuvrir = false;
+    private static boolean dribblait = false;
 
     @SubscribeEvent
-    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; }
+    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; Reseau.CLIENT.clear(); }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
         Minecraft mc = Minecraft.getInstance();
         if (e.phase != TickEvent.Phase.END || mc.player == null) return;
+        boolean dribble = mc.screen == null && DRIBBLE.isDown();
+        if (dribble != dribblait) {
+            dribblait = dribble;
+            Reseau.CANAL.sendToServer(new Reseau.Dribble(mc.player.getUUID(), dribble));
+        }
         boolean touche = TOUCHE.consumeClick();
         if ((aOuvrir || touche) && mc.screen == null) {
             aOuvrir = false;
@@ -32,6 +39,6 @@ public class MenuEvents {
     @Mod.EventBusSubscriber(modid = "bball", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static class Touches {
         @SubscribeEvent
-        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); }
+        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); }
     }
 }
