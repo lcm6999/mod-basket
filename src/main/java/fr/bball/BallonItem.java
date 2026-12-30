@@ -1,6 +1,5 @@
 package fr.bball;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -30,14 +29,6 @@ public class BallonItem extends Item {
     }
 
     private static float charge(int reste) { return Math.min((72000 - reste) / 20f, 1f); }
-
-    @Override
-    public void onUseTick(Level level, LivingEntity qui, ItemStack stack, int reste) {
-        if (!level.isClientSide && qui instanceof Player player) {
-            int n = (int) (charge(reste) * 20);
-            player.displayClientMessage(Component.literal("Force : " + "|".repeat(n) + ".".repeat(20 - n)), true);
-        }
-    }
 
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity qui, int reste) {

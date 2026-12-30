@@ -17,13 +17,54 @@ import net.minecraftforge.network.simple.SimpleChannel;
 @Mod.EventBusSubscriber(modid = "bball")
 public class Reseau {
     record Dribble(UUID joueur, boolean actif) {}
+    record Saut(UUID joueur, boolean actif) {}
+    static final Set<UUID> DUNKS = new HashSet<>();  // côté client, pour l'animation
 
     static final Set<UUID> SERVEUR = new HashSet<>();
     static final Set<UUID> CLIENT = new HashSet<>();
     static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("bball", "reseau"), () -> "1", "1"::equals, "1"::equals);
 
+    record Vote(int a, int b, int c) {}
+    record Score(int rouge, int bleu, int mode) {}
+    /** Côté client : dernier score reçu (mode -1 = pas de match). */
+    static Score score = new Score(0, 0, -1);
+
+    static void envoyer(ServerPlayer p, Object message) {
+        CANAL.send(PacketDistributor.PLAYER.with(() -> p), message);
+    }
+
     static void enregistrer() {
+        CANAL.registerMessage(2, Vote.class,
+                (m, buf) -> { buf.writeInt(m.a()); buf.writeInt(m.b()); buf.writeInt(m.c()); },
+                buf -> new Vote(buf.readInt(), buf.readInt(), buf.readInt()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                            net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () -> VoteEcran.ouvrir(m)));
+                    c.setPacketHandled(true);
+                });
+        CANAL.registerMessage(3, Score.class,
+                (m, buf) -> { buf.writeInt(m.rouge()); buf.writeInt(m.bleu()); buf.writeInt(m.mode()); },
+                buf -> new Score(buf.readInt(), buf.readInt(), buf.readInt()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> score = m);
+                    c.setPacketHandled(true);
+                });
+        CANAL.registerMessage(1, Saut.class,
+                (m, buf) -> { buf.writeUUID(m.joueur()); buf.writeBoolean(m.actif()); },
+                buf -> new Saut(buf.readUUID(), buf.readBoolean()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> {
+                        if (c.getDirection() == NetworkDirection.PLAY_TO_SERVER) {
+                            if (c.getSender() != null) Dunk.demander(c.getSender());
+                        } else if (m.actif()) DUNKS.add(m.joueur());
+                        else DUNKS.remove(m.joueur());
+                    });
+                    c.setPacketHandled(true);
+                });
         CANAL.registerMessage(0, Dribble.class,
                 (m, buf) -> { buf.writeUUID(m.joueur()); buf.writeBoolean(m.actif()); },
                 buf -> new Dribble(buf.readUUID(), buf.readBoolean()),

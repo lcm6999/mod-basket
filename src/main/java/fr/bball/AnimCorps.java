@@ -30,7 +30,7 @@ public class AnimCorps {
 
     private static class Etat { int style; int debut; boolean charge = true; }
     private static final Map<UUID, Etat> ETATS = new HashMap<>();
-    private static boolean pousse = false;
+    private static boolean pousse = false, penche = false;
 
     static boolean tientBallon(Player j, InteractionHand main) {
         return j.getItemInHand(main).getItem() == Basket.BALLON.get();
@@ -65,6 +65,11 @@ public class AnimCorps {
         }
     }
 
+    static boolean court(Player j) {
+        return !Reseau.DUNKS.contains(j.getUUID()) && !ETATS.containsKey(j.getUUID()) && j.onGround() && !j.isPassenger() && !j.isCrouching()
+                && !j.isSwimming() && j.walkAnimation.speed() > 0.15f;
+    }
+
     private static final int DUREE_CHANGE = 8;
     private static final Map<UUID, Boolean> COTE = new HashMap<>();
     private static final Map<UUID, Integer> CHANGE = new HashMap<>();
@@ -91,7 +96,7 @@ public class AnimCorps {
 
     /** Le joueur dribble quand il tient le ballon au sol sans être en train de tirer. */
     static boolean dribble(Player j) {
-        return !ETATS.containsKey(j.getUUID()) && j.onGround() && !j.isPassenger()
+        return !Reseau.DUNKS.contains(j.getUUID()) && !ETATS.containsKey(j.getUUID()) && j.onGround() && !j.isPassenger()
                 && (Reseau.CLIENT.contains(j.getUUID()) || CHANGE.containsKey(j.getUUID()))
                 && (tientBallon(j, InteractionHand.MAIN_HAND) || tientBallon(j, InteractionHand.OFF_HAND));
     }
@@ -107,6 +112,7 @@ public class AnimCorps {
 
     /** Pose actuelle du joueur, ou null s'il ne tire pas. */
     static float[] pose(Player j, float partial) {
+        if (Reseau.DUNKS.contains(j.getUUID())) return new float[] {0, -170, -10, -160, -20, -30, 80, 8, 0};
         Etat s = ETATS.get(j.getUUID());
         if (s == null) return null;
         float[][] k = (s.charge ? CHARGE : LACHER)[s.style];
@@ -141,7 +147,20 @@ public class AnimCorps {
         float[] p = pose(j, e.getPartialTick());
         pousse = p != null;
         if (!pousse) {
-            if (dribble(j)) cacherBras(e.getRenderer().getModel(), dribbleADroite(j), true);
+            if (court(j)) {
+                cacher(e.getRenderer().getModel(), true);
+                if (j.isSprinting()) {  // le buste penche en avant pendant le sprint
+                    penche = true;
+                    var ps = e.getPoseStack();
+                    ps.pushPose();
+                    float yaw = Mth.rotLerp(e.getPartialTick(), j.yBodyRotO, j.yBodyRot);
+                    ps.translate(0, 0.75, 0);
+                    ps.mulPose(Axis.YP.rotationDegrees(-yaw));
+                    ps.mulPose(Axis.XP.rotationDegrees(-12));
+                    ps.mulPose(Axis.YP.rotationDegrees(yaw));
+                    ps.translate(0, -0.75, 0);
+                }
+            } else if (dribble(j)) cacherBras(e.getRenderer().getModel(), dribbleADroite(j), true);
             return;
         }
         cacher(e.getRenderer().getModel(), true);
@@ -161,11 +180,13 @@ public class AnimCorps {
     @SubscribeEvent
     public static void apres(RenderPlayerEvent.Post e) {
         var m = e.getRenderer().getModel();
-        cacherBras(m, true, false);
-        cacherBras(m, false, false);
+        cacher(m, false);
+        if (penche) {
+            penche = false;
+            e.getPoseStack().popPose();
+        }
         if (!pousse) return;
         pousse = false;
-        cacher(m, false);
         e.getPoseStack().popPose();
     }
 }

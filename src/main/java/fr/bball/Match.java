@@ -33,7 +33,7 @@ import net.minecraftforge.fml.common.Mod;
 /** Déroulement d'un match : construction, téléportation, compte à rebours, jeu, retour. */
 @Mod.EventBusSubscriber(modid = "bball")
 public class Match {
-    private enum Etat { LIBRE, CONSTRUCTION, COMPTE, JEU, FIN }
+    private enum Etat { LIBRE, VOTE, CONSTRUCTION, COMPTE, JEU, FIN }
     private static final String RETOUR = "bballRetour";
     private static final int BLOCS_PAR_TICK = 1500;
 
@@ -57,7 +57,49 @@ public class Match {
         if (mode == 0) joueurs.put(demandeur.getUUID(), "");
         else choisirEquipes(s, demandeur);
 
-        stade = new Stade(mode);
+        java.util.List<Integer> toutes = new ArrayList<>(List.of(0, 1, 2, 3, 4));
+        java.util.Collections.shuffle(toutes);
+        choix = new int[] {toutes.get(0), toutes.get(1), toutes.get(2)};
+        votes.clear();
+        temps = 300;
+        etat = Etat.VOTE;
+        for (UUID id : joueurs.keySet()) {
+            ServerPlayer p = s.getPlayerList().getPlayer(id);
+            if (p == null) continue;
+            Reseau.envoyer(p, new Reseau.Vote(choix[0], choix[1], choix[2]));
+            p.sendSystemMessage(Component.literal("Vote pour la map (15 s) :"));
+            for (int c : choix)
+                p.sendSystemMessage(Component.literal("  [" + Stade.MAPS[c] + "]").withStyle(st -> st.withClickEvent(
+                        new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
+                                "/basket vote " + c))));
+        }
+    }
+
+    private static int[] choix = new int[3];
+    private static final Map<UUID, Integer> votes = new LinkedHashMap<>();
+    private static int scoreRouge, scoreBleu, totalEntrainement;
+
+    static void voter(ServerPlayer p, int map) {
+        if (etat != Etat.VOTE || !joueurs.containsKey(p.getUUID())) return;
+        for (int c : choix)
+            if (c == map) {
+                votes.put(p.getUUID(), map);
+                p.displayClientMessage(Component.literal("Ton vote : " + Stade.MAPS[map]), true);
+            }
+    }
+
+    /** La map la plus votée gagne ; égalité (ou aucun vote) : tirage au sort. */
+    private static void depouiller(MinecraftServer s) {
+        List<Integer> premiers = new ArrayList<>();
+        long max = -1;
+        for (int c : choix) {
+            long n = votes.values().stream().filter(v -> v == c).count();
+            if (n > max) { max = n; premiers.clear(); }
+            if (n == max) premiers.add(c);
+        }
+        int map = premiers.get(new java.util.Random().nextInt(premiers.size()));
+        dire(s, "Map choisie : " + Stade.MAPS[map]);
+        stade = new Stade(mode, map);
         ServerLevel monde = s.overworld();
         forcer(monde, true);
         aPoser = new ArrayList<>();
@@ -66,9 +108,33 @@ public class Match {
             dire(s, "Construction du stade...");
         } else {
             stade.paniers(aPoser);
+            stade.ecran(aPoser, 0, 0);
         }
+        scoreRouge = scoreBleu = totalEntrainement = 0;
         index = 0;
         etat = Etat.CONSTRUCTION;
+    }
+
+    /** Envoie le score en haut de l'écran et met à jour les écrans du stade. */
+    private static void afficher(MinecraftServer s) {
+        int r = totalEntrainement, b = 0;
+        if (mode != 0) {
+            Objective o = s.getScoreboard().getObjective("bb_score");
+            if (o == null) return;
+            r = s.getScoreboard().getOrCreatePlayerScore("Rouge", o).getScore();
+            b = s.getScoreboard().getOrCreatePlayerScore("Bleu", o).getScore();
+        }
+        if (r != scoreRouge || b != scoreBleu) {
+            scoreRouge = r;
+            scoreBleu = b;
+            List<Stade.Pose> l = new ArrayList<>();
+            stade.ecran(l, r, b);
+            for (Stade.Pose pose : l) s.overworld().setBlock(pose.pos(), pose.etat(), 18);
+        }
+        for (UUID id : joueurs.keySet()) {
+            ServerPlayer p = s.getPlayerList().getPlayer(id);
+            if (p != null) Reseau.envoyer(p, new Reseau.Score(r, b, mode));
+        }
     }
 
     private static void choisirEquipes(MinecraftServer s, ServerPlayer demandeur) {
@@ -106,7 +172,12 @@ public class Match {
         if (e.phase != TickEvent.Phase.END || etat == Etat.LIBRE) return;
         MinecraftServer s = e.getServer();
         ServerLevel monde = s.overworld();
+        if ((etat == Etat.JEU || etat == Etat.FIN) && s.getTickCount() % 10 == 0) afficher(s);
         switch (etat) {
+            case VOTE -> {
+                long presents = joueurs.keySet().stream().filter(id -> s.getPlayerList().getPlayer(id) != null).count();
+                if (--temps <= 0 || votes.size() >= presents) depouiller(s);
+            }
             case CONSTRUCTION -> {
                 for (int n = 0; n < BLOCS_PAR_TICK && index < aPoser.size(); n++, index++)
                     monde.setBlock(aPoser.get(index).pos(), aPoser.get(index).etat(), 18);
@@ -167,7 +238,6 @@ public class Match {
             commande(s, "scoreboard players set Bleu bb_score 0");
             commande(s, "scoreboard players set #max bb " + points);
             commande(s, "scoreboard objectives modify bb_score displayname \"BASKET " + mode + "v" + mode + " (" + points + " pts)\"");
-            commande(s, "scoreboard objectives setdisplay sidebar bb_score");
             commande(s, "scoreboard players set #jeu bb 1");
             commande(s, "function bball:engagement");
             commande(s, "function bball:balle");
@@ -292,6 +362,7 @@ public class Match {
         }
         if (chrono % 20 == 0) commande(s, "title @a actionbar \"Chrono : " + chrono / 20 + " s\"");
         if (p == null) return;
+        if (Dunk.SAUTS.containsKey(p.getUUID())) return;
 
         if (!p.getUUID().equals(porteur)) {  // nouveau porteur
             porteur = p.getUUID();
@@ -343,6 +414,7 @@ public class Match {
     static void panierEntrainement(int pts) {
         if (etat != Etat.JEU || mode != 0) return;
         paniers++;
+        totalEntrainement += pts;
         for (UUID id : joueurs.keySet()) {
             MinecraftServer s = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             ServerPlayer p = s.getPlayerList().getPlayer(id);
@@ -379,6 +451,15 @@ public class Match {
     }
 
     private static void terminer(MinecraftServer s) {
+        for (UUID id : joueurs.keySet()) {
+            ServerPlayer p = s.getPlayerList().getPlayer(id);
+            if (p != null) Reseau.envoyer(p, new Reseau.Score(0, 0, -1));
+        }
+        if (etat == Etat.VOTE) {
+            joueurs.clear();
+            etat = Etat.LIBRE;
+            return;
+        }
         commande(s, "function bball:stop");
         commande(s, "kill @e[type=marker,tag=bb_centre]");
         for (UUID id : joueurs.keySet()) {
@@ -438,8 +519,10 @@ public class Match {
     public static void demarrage(ServerStartedEvent e) {
         commande(e.getServer(), "scoreboard players set #jeu bb 0");
         for (int m = 0; m <= 3; m++) {
-            stade = new Stade(m);
-            forcer(e.getServer().overworld(), false);
+            for (int map = 0; map < Stade.MAPS.length; map++) {
+                stade = new Stade(m, map);
+                forcer(e.getServer().overworld(), false);
+            }
         }
     }
 

@@ -14,11 +14,12 @@ import net.minecraftforge.fml.common.Mod;
 public class MenuEvents {
     static final KeyMapping TOUCHE = new KeyMapping("Menu basket", InputConstants.KEY_B, "Basket");
     static final KeyMapping DRIBBLE = new KeyMapping("Dribbler (maintenir)", InputConstants.KEY_R, "Basket");
+    static final KeyMapping DUNK = new KeyMapping("Dunk", InputConstants.KEY_V, "Basket");
     private static boolean aOuvrir = false;
     private static boolean dribblait = false;
 
     @SubscribeEvent
-    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; Reseau.CLIENT.clear(); }
+    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; Reseau.CLIENT.clear(); Reseau.DUNKS.clear(); Reseau.score = new Reseau.Score(0, 0, -1); }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
@@ -39,6 +40,6 @@ public class MenuEvents {
     @Mod.EventBusSubscriber(modid = "bball", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static class Touches {
         @SubscribeEvent
-        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); }
+        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); e.register(DUNK); }
     }
 }

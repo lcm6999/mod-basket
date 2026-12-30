@@ -24,6 +24,10 @@ public class Commandes {
                                     IntegerArgumentType.getInteger(c, "taille"), IntegerArgumentType.getInteger(c, "points"));
                             return 1;
                         }))));
+        racine.then(Commands.literal("vote").then(Commands.argument("map", IntegerArgumentType.integer(0, 4)).executes(c -> {
+            Match.voter(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "map"));
+            return 1;
+        })));
         racine.then(Commands.literal("quitter").executes(c -> {
             Match.quitter(c.getSource().getPlayerOrException());
             return 1;

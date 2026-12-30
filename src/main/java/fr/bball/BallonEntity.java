@@ -41,6 +41,7 @@ public class BallonEntity extends ThrowableItemProjectile {
         Vec3 avant = position();
         super.tick();
         if (isRemoved()) return;
+        if (!level().isClientSide && contact(avant)) return;
         if (physiquePanier(avant)) return;
         if (level().isClientSide) return;
         Vec3 apres = position();
@@ -115,14 +116,21 @@ public class BallonEntity extends ThrowableItemProjectile {
             level().playSound(null, blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.25f, 1.8f);
     }
 
+    static void dunk(Level level, BlockPos pos, Vec3 cercle, String equipe) {
+        BallonEntity b = new BallonEntity(Basket.BALLON_LANCE.get(), level);
+        b.setPos(cercle.x, cercle.y - 0.6, cercle.z);
+        level.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.5f, 1.4f);
+        b.panier(equipe, pos);
+    }
+
     private void panier(String equipe, BlockPos pos) {
         MinecraftServer s = level().getServer();
         boolean axeX = level().getBlockState(pos).getValue(PanierBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.X;
         double dx = depart == null ? 0 : depart.x - pos.getX() - 0.5;
         double dz = depart == null ? 0 : depart.z - pos.getZ() - 0.5;
         int mode = Math.max(0, Math.min(3, (int) Math.round((pos.getX() - 20000) / 200.0)));
-        int demiLarg = new Stade(mode).demiLarg;
-        int pts = Math.hypot(dx, dz) > 12.5 || Math.abs(axeX ? dz : dx) > demiLarg - 1.5 ? 3 : 2;
+        int demiLarg = new Stade(mode, 0).demiLarg;
+        int pts = Math.hypot(dx, dz) > 12.5 || Math.abs(axeX ? dz : dx) > Math.min(12, demiLarg - 2) + 0.5 ? 3 : 2;
         PanierBlock.secouer(level(), pos, 1);
         Match.chronoAZero();
         level().playSound(null, pos, net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
@@ -136,8 +144,7 @@ public class BallonEntity extends ThrowableItemProjectile {
 
     private void tomber() {
         ItemEntity item = new ItemEntity(level(), getX(), getY(), getZ(), new ItemStack(Basket.BALLON.get()));
-        item.setPickUpDelay(2);
-        item.setGlowingTag(true);
+        item.setPickUpDelay(0);
         level().addFreshEntity(item);
         discard();
     }
@@ -157,15 +164,43 @@ public class BallonEntity extends ThrowableItemProjectile {
         }
     }
 
+    /** Les joueurs sont gérés par contact() : le ballon ne les traite pas comme un obstacle. */
     @Override
-    protected void onHitEntity(EntityHitResult hit) {
-        if (level().isClientSide || !(hit.getEntity() instanceof Player j) || j.isSpectator()) return;
-        if (j.getInventory().contains(new ItemStack(Basket.BALLON.get()))) return;
-        if (j.getInventory().getItem(0).isEmpty()) {
+    protected boolean canHitEntity(net.minecraft.world.entity.Entity e) {
+        return !(e instanceof Player) && super.canHitEntity(e);
+    }
+
+    private int apresContre;
+
+    /** Contre si le joueur saute sur un ballon qui monte, sinon il l'attrape. Vrai si touché. */
+    private boolean contact(Vec3 avant) {
+        if (apresContre > 0) { apresContre--; return false; }
+        Vec3 milieu = new Vec3(0, 0.25, 0);
+        Vec3 a = avant.add(milieu), b = position().add(milieu);
+        for (Player j : level().players()) {
+            if (j.isSpectator() || (j == getOwner() && tickCount < 10)) continue;
+            boolean saute = !j.onGround();
+            // en sautant, les bras montent plus haut
+            // un ballon qui retombe s'attrape de plus loin
+            boolean retombe = getDeltaMovement().y < 0;
+            double portee = retombe ? 0.9 : saute ? 0.6 : 0.4;
+            var zone = j.getBoundingBox().inflate(portee, 0.3, portee)
+                    .expandTowards(0, retombe || saute ? 0.8 : 0.2, 0);
+            if (!zone.contains(a) && !zone.contains(b) && zone.clip(a, b).isEmpty()) continue;
+            Vec3 v = getDeltaMovement();
+            if (saute && v.y > 0 && j != getOwner()) {
+                apresContre = 10;
+                rebond(-v.x * 0.4, -0.2, -v.z * 0.4);
+                j.displayClientMessage(net.minecraft.network.chat.Component.literal("CONTRE !"), true);
+                return true;
+            }
+            if (j.getInventory().contains(new ItemStack(Basket.BALLON.get())) || !j.getInventory().getItem(0).isEmpty()) continue;
             j.getInventory().setItem(0, new ItemStack(Basket.BALLON.get()));
             j.getInventory().selected = 0;
             level().playSound(null, j.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1f, 1f);
             discard();
-        } else tomber();
+            return true;
+        }
+        return false;
     }
 }

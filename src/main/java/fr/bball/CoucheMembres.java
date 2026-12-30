@@ -64,6 +64,51 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         m.getChild("bas").xRot = bas * r;
     }
 
+    private void courir(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float partial) {
+        float phase = j.walkAnimation.position(partial) * 0.6662f;
+        float force = Math.min(1f, j.walkAnimation.speed(partial));
+        int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
+        boolean dribble = AnimCorps.dribble(j);
+        for (boolean droite : new boolean[] {true, false}) {
+            float a = droite ? phase : phase + (float) Math.PI;
+            // la cuisse balance, le genou plie quand la jambe revient vers l'avant
+            float cuisse = (float) Math.cos(a) * 55 * force;
+            float genou = (10 + Math.max(0, (float) Math.sin(a)) * 95) * force;
+            membre(ps, buf, light, o, j, droite ? jambeD : jambeG, droite ? pantD : pantG,
+                    droite ? PlayerModelPart.RIGHT_PANTS_LEG : PlayerModelPart.LEFT_PANTS_LEG, cuisse, genou);
+            boolean ballon = AnimCorps.tientBallon(j, InteractionHand.MAIN_HAND) || AnimCorps.tientBallon(j, InteractionHand.OFF_HAND);
+            boolean porteur = ballon && AnimCorps.dribbleADroite(j) == droite;
+            if (porteur && dribble) continue;  // ce bras-là est dessiné par le dribble
+            // les bras vont à l'opposé des jambes, coudes pliés
+            float epaule = porteur ? -35 : (float) -Math.cos(a) * 60 * force;
+            float coude = porteur ? -60 : -20 - 60 * force;
+            ModelPart bras = droite ? brasD : brasG;
+            membre(ps, buf, light, o, j, bras, droite ? mancheD : mancheG,
+                    droite ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE, epaule, coude);
+            if (porteur) {
+                ps.pushPose();
+                bras.translateAndRotate(ps);
+                bras.getChild("bas").translateAndRotate(ps);
+                ps.translate(0, 8 / 16f, -2 / 16f);
+                ps.scale(0.7f, 0.7f, 0.7f);
+                Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()),
+                        ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());
+                ps.popPose();
+            }
+        }
+        if (dribble) dribbler(ps, buf, light, j, partial);
+    }
+
+    private static void membre(PoseStack ps, MultiBufferSource buf, int light, int o, AbstractClientPlayer j,
+                               ModelPart peau, ModelPart habit, PlayerModelPart partie, float haut, float bas) {
+        plier(peau, haut, bas, 0, 0);
+        plier(habit, haut, bas, 0, 0);
+        // demandé à chaque membre : dessiner le ballon entre-temps ferme le tampon précédent
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
+        peau.render(ps, vc, light, o);
+        if (j.isModelPartShown(partie)) habit.render(ps, vc, light, o);
+    }
+
     private void dribbler(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float partial) {
         boolean droite = AnimCorps.dribbleADroite(j);
         float h = AnimCorps.hauteurDribble(j, partial);
@@ -112,6 +157,10 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             if (j.isModelPartShown(PlayerModelPart.LEFT_SLEEVE)) mancheG.render(ps, vc, light, o);
             if (j.isModelPartShown(PlayerModelPart.RIGHT_PANTS_LEG)) pantD.render(ps, vc, light, o);
             if (j.isModelPartShown(PlayerModelPart.LEFT_PANTS_LEG)) pantG.render(ps, vc, light, o);
+        }
+        if (p == null && AnimCorps.court(j)) {
+            courir(ps, buf, light, j, partial);
+            return;
         }
         if (p == null && AnimCorps.dribble(j)) {
             dribbler(ps, buf, light, j, partial);

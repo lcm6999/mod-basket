@@ -48,7 +48,7 @@ public class MenuBasket extends Screen {
     }
 
     private void match(int taille) {
-        commande("match " + taille + " " + Reglages.points, true);
+        commande("match " + taille + " 21", true);
     }
 
     private static String ouiNon(boolean b) { return b ? "OUI" : "NON"; }
@@ -82,9 +82,7 @@ public class MenuBasket extends Screen {
             reglage(1, "VISEUR : " + ouiNon(Reglages.viseur), 0xFF2D3FB0, () -> Reglages.viseur = !Reglages.viseur);
             reglage(2, "MENU AU DÉMARRAGE : " + ouiNon(Reglages.menuDemarrage), 0xFF2D3FB0,
                     () -> Reglages.menuDemarrage = !Reglages.menuDemarrage);
-            reglage(3, "POINTS POUR GAGNER : " + Reglages.points, 0xFFC26A1E,
-                    () -> Reglages.points = Reglages.points == 11 ? 21 : Reglages.points == 21 ? 31 : 11);
-            reglage(4, "FERMER", 0xFF555555, () -> page = Page.ACCUEIL);
+            reglage(3, "FERMER", 0xFF555555, () -> page = Page.ACCUEIL);
         } else {
             bouton(0, "BALLON (gratuit)", 0xFFC26A1E, () -> commande("ballon", false));
             bouton(1, "PANIER ROUGE (gratuit)", 0xFFB02A2A, () -> commande("panier_rouge", false));

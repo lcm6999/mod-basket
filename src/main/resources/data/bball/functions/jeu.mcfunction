@@ -2,7 +2,6 @@ effect give @a[team=bb_rouge] regeneration 2 4 true
 effect give @a[team=bb_bleu] regeneration 2 4 true
 effect give @a[team=bb_rouge] saturation 2 0 true
 effect give @a[team=bb_bleu] saturation 2 0 true
-effect give @a[nbt={Inventory:[{id:"bball:ballon"}]}] glowing 1 0 true
 scoreboard players remove @a[scores={bb_cd=1..}] bb_cd 1
 execute if entity @e[type=item,nbt={Item:{id:"bball:ballon"}}] run scoreboard players add #sol bb 1
 execute unless entity @e[type=item,nbt={Item:{id:"bball:ballon"}}] run scoreboard players set #sol bb 0
