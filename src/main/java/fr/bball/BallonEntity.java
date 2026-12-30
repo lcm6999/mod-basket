@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class BallonEntity extends ThrowableItemProjectile {
     private Vec3 depart;
+    java.util.UUID cible;  // destinataire d'une passe
 
     public BallonEntity(EntityType<? extends BallonEntity> type, Level level) { super(type, level); }
     public BallonEntity(EntityType<? extends BallonEntity> type, LivingEntity owner, Level level) {
@@ -41,6 +42,7 @@ public class BallonEntity extends ThrowableItemProjectile {
         Vec3 avant = position();
         super.tick();
         if (isRemoved()) return;
+        if (!level().isClientSide && isNoGravity() && tickCount > 30) setNoGravity(false);
         if (!level().isClientSide && contact(avant)) return;
         if (physiquePanier(avant)) return;
         if (level().isClientSide) return;
@@ -116,12 +118,17 @@ public class BallonEntity extends ThrowableItemProjectile {
             level().playSound(null, blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.25f, 1.8f);
     }
 
-    static void dunk(Level level, BlockPos pos, Vec3 cercle, String equipe) {
+    static void dunk(net.minecraft.server.level.ServerPlayer auteur, BlockPos pos, Vec3 cercle, String equipe) {
+        Level level = auteur.level();
         BallonEntity b = new BallonEntity(Basket.BALLON_LANCE.get(), level);
         b.setPos(cercle.x, cercle.y - 0.6, cercle.z);
         level.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.5f, 1.4f);
+        b.setOwner(auteur);
+        b.estDunk = true;
         b.panier(equipe, pos);
     }
+
+    private boolean estDunk;
 
     private void panier(String equipe, BlockPos pos) {
         MinecraftServer s = level().getServer();
@@ -135,23 +142,36 @@ public class BallonEntity extends ThrowableItemProjectile {
         Match.chronoAZero();
         level().playSound(null, pos, net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
                 new net.minecraft.resources.ResourceLocation("bball", "panier")), SoundSource.BLOCKS, 2f, 1f);
-        tomber();
-        Match.panierEntrainement(pts);
-        var src = s.createCommandSourceStack().withSuppressedOutput();
-        s.getCommands().performPrefixedCommand(src, "scoreboard players set #pts bb " + pts);
-        s.getCommands().performPrefixedCommand(src, "execute if score #jeu bb matches 1 run function bball:marque_" + equipe);
+        if (getOwner() instanceof net.minecraft.server.level.ServerPlayer p && Match.enJeu(p)) {
+            Stats.ajouter(p, Stats.PANIERS, 1);
+            Stats.ajouter(p, Stats.POINTS, pts);
+            if (estDunk) Stats.ajouter(p, Stats.DUNKS, 1);
+        }
+        ItemEntity item = tomber();
+        Runnable marquer = () -> {
+            Match.panierEntrainement(pts);
+            var src = s.createCommandSourceStack().withSuppressedOutput();
+            s.getCommands().performPrefixedCommand(src, "scoreboard players set #pts bb " + pts);
+            s.getCommands().performPrefixedCommand(src, "execute if score #jeu bb matches 1 run function bball:marque_" + equipe);
+        };
+        if (estDunk) {  // on attend la fin de l'animation avant la remise en jeu
+            item.setPickUpDelay(40);
+            Dunk.apres(marquer);
+        } else marquer.run();
     }
 
-    private void tomber() {
+    private ItemEntity tomber() {
         ItemEntity item = new ItemEntity(level(), getX(), getY(), getZ(), new ItemStack(Basket.BALLON.get()));
         item.setPickUpDelay(0);
         level().addFreshEntity(item);
         discard();
+        return item;
     }
 
     @Override
     protected void onHitBlock(BlockHitResult hit) {
         super.onHitBlock(hit);
+        setNoGravity(false);
         Vec3 v = getDeltaMovement();
         Direction.Axis axe = hit.getDirection().getAxis();
         setDeltaMovement(
@@ -188,7 +208,7 @@ public class BallonEntity extends ThrowableItemProjectile {
                     .expandTowards(0, retombe || saute ? 0.8 : 0.2, 0);
             if (!zone.contains(a) && !zone.contains(b) && zone.clip(a, b).isEmpty()) continue;
             Vec3 v = getDeltaMovement();
-            if (saute && v.y > 0 && j != getOwner()) {
+            if (saute && v.y > 0 && j != getOwner() && !j.getUUID().equals(cible)) {
                 apresContre = 10;
                 rebond(-v.x * 0.4, -0.2, -v.z * 0.4);
                 j.displayClientMessage(net.minecraft.network.chat.Component.literal("CONTRE !"), true);

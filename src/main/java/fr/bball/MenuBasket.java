@@ -19,7 +19,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 
 public class MenuBasket extends Screen {
-    private enum Page { ACCUEIL, JOUER, BOUTIQUE, PARAMETRES }
+    private enum Page { ACCUEIL, JOUER, BOUTIQUE, PARAMETRES, STATS }
+    private int[] vues;
     private Page page = Page.ACCUEIL;
     private static final ResourceLocation FOND = new ResourceLocation("bball", "textures/gui/fond.png");
 
@@ -69,7 +70,21 @@ public class MenuBasket extends Screen {
             bouton(0, "JOUER", 0xFF2E9E3A, () -> aller(Page.JOUER));
             bouton(1, "PARAMÈTRES", 0xFFC26A1E, () -> aller(Page.PARAMETRES));
             bouton(2, "BOUTIQUE", 0xFF6A3FB5, () -> aller(Page.BOUTIQUE));
-            bouton(3, "FERMER", 0xFF555555, this::quitterLeJeu);
+            bouton(3, "STATS", 0xFF1E8C8C, () -> aller(Page.STATS));
+            bouton(4, "FERMER", 0xFF555555, this::quitterLeJeu);
+        } else if (page == Page.STATS) {
+            vues = Stats.client;
+            String[] noms = {"PRÉCISION", "VITESSE", "STAMINA", "PASSE"};
+            int w = Math.min(230, width - 40);
+            for (int i = 0; i < 4; i++) {
+                int n = i + 1;
+                addRenderableWidget(new Bouton((width - w) / 2, height / 2 - 34 + i * 25, w, 21,
+                        noms[i] + " " + vues[n] + "/" + Stats.MAX + "  +", 0xFF2D3FB0, () -> commande("stat " + n, false)));
+            }
+            addRenderableWidget(new Bouton((width - w) / 2, height / 2 + 68, w / 2 - 4, 21, "RESET", 0xFFB02A2A,
+                    () -> commande("statreset", false)));
+            addRenderableWidget(new Bouton(width / 2 + 4, height / 2 + 68, w / 2 - 4, 21, "RETOUR", 0xFF555555,
+                    () -> aller(Page.ACCUEIL)));
         } else if (page == Page.JOUER) {
             bouton(0, "1 CONTRE 1", 0xFF2E9E3A, () -> match(1));
             bouton(1, "2 CONTRE 2", 0xFF2E9E3A, () -> match(2));
@@ -103,8 +118,13 @@ public class MenuBasket extends Screen {
     /** Échap ferme d'abord la fenêtre des paramètres. */
     @Override
     public void onClose() {
-        if (page == Page.PARAMETRES) aller(Page.ACCUEIL);
+        if (page == Page.PARAMETRES || page == Page.STATS) aller(Page.ACCUEIL);
         else super.onClose();
+    }
+
+    @Override
+    public void tick() {
+        if (page == Page.STATS && vues != Stats.client) rebuildWidgets();
     }
 
     // ---- match anime en 3D ----
@@ -366,6 +386,24 @@ public class MenuBasket extends Screen {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x, y, taille, x - mx, y - taille * 1.5f - my, minecraft.player);
             g.drawCenteredString(font, minecraft.player.getName(), x, height - 16, 0xFFFFFFFF);
         }
+        if (page == Page.STATS) {
+            int[] v = Stats.client;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            g.fill(0, 0, width, height, 0xAA000000);
+            int w = Math.min(280, width - 16), x = (width - w) / 2, y = height / 2 - 105;
+            g.fill(x - 2, y - 2, x + w + 2, y + 202, 0xFFFFC21E);
+            g.fill(x, y, x + w, y + 200, 0xFF1B1F2E);
+            g.drawCenteredString(font, "STATS", width / 2, y + 7, 0xFFFFC21E);
+            g.drawCenteredString(font, "Matchs : " + v[Stats.MATCHS] + "   Victoires : " + v[Stats.VICTOIRES]
+                    + "   Points : " + v[Stats.POINTS], width / 2, y + 21, 0xFFFFFFFF);
+            g.drawCenteredString(font, "Paniers : " + v[Stats.PANIERS] + "   Tirs : " + v[Stats.TIRS]
+                    + "   Dunks : " + v[Stats.DUNKS] + "   Passes : " + v[Stats.PASSES], width / 2, y + 34, 0xFFFFFFFF);
+            g.drawCenteredString(font, "Points à répartir : " + v[Stats.LIBRES], width / 2, y + 52, 0xFF35D05A);
+            super.render(g, mx, my, partial);
+            g.pose().popPose();
+            return;
+        }
         if (page != Page.PARAMETRES) {
             super.render(g, mx, my, partial);
             return;
@@ -395,6 +433,12 @@ public class MenuBasket extends Screen {
             this.action = action;
             this.icone = new ItemStack(texte.matches("[123] CONTRE.*") ? Basket.BALLON.get()
                     : texte.startsWith("ENTRA") ? Items.TARGET
+                    : texte.startsWith("STATS") ? Items.PAPER
+                    : texte.startsWith("PRÉCISION") ? Items.TARGET
+                    : texte.startsWith("VITESSE") ? Items.FEATHER
+                    : texte.startsWith("STAMINA") ? Items.GOLDEN_APPLE
+                    : texte.startsWith("PASSE") ? Basket.BALLON.get()
+                    : texte.startsWith("RETOUR") ? Items.ARROW
                     : texte.startsWith("VUE") ? Items.SPYGLASS
                     : texte.startsWith("VISEUR") ? Items.CROSSBOW
                     : texte.startsWith("MENU") ? Items.BOOK

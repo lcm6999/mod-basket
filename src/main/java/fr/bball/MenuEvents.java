@@ -15,6 +15,7 @@ public class MenuEvents {
     static final KeyMapping TOUCHE = new KeyMapping("Menu basket", InputConstants.KEY_B, "Basket");
     static final KeyMapping DRIBBLE = new KeyMapping("Dribbler (maintenir)", InputConstants.KEY_R, "Basket");
     static final KeyMapping DUNK = new KeyMapping("Dunk", InputConstants.KEY_V, "Basket");
+    static final KeyMapping PASSE = new KeyMapping("Passe", InputConstants.KEY_G, "Basket");
     private static boolean aOuvrir = false;
     private static boolean dribblait = false;
     private static int attente = 0;
@@ -34,6 +35,7 @@ public class MenuEvents {
             dribblait = dribble;
             Reseau.CANAL.sendToServer(new Reseau.Dribble(mc.player.getUUID(), dribble));
         }
+        if (PASSE.consumeClick() && mc.screen == null) Reseau.CANAL.sendToServer(new Reseau.Passer());
         if (attente > 0 && mc.screen == null && --attente == 0) aOuvrir = true;
         boolean touche = TOUCHE.consumeClick();
         if ((aOuvrir || touche) && mc.screen == null) {
@@ -45,6 +47,6 @@ public class MenuEvents {
     @Mod.EventBusSubscriber(modid = "bball", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static class Touches {
         @SubscribeEvent
-        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); e.register(DUNK); }
+        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); e.register(DUNK); e.register(PASSE); }
     }
 }

@@ -28,6 +28,14 @@ public class Commandes {
             Match.voter(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "map"));
             return 1;
         })));
+        racine.then(Commands.literal("stat").then(Commands.argument("numero", IntegerArgumentType.integer(1, 4)).executes(c -> {
+            Stats.ameliorer(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "numero"));
+            return 1;
+        })));
+        racine.then(Commands.literal("statreset").executes(c -> {
+            Stats.reinitialiser(c.getSource().getPlayerOrException());
+            return 1;
+        }));
         racine.then(Commands.literal("quitter").executes(c -> {
             Match.quitter(c.getSource().getPlayerOrException());
             return 1;

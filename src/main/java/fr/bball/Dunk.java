@@ -22,6 +22,19 @@ public class Dunk {
     private record Saut(BlockPos panier, int reste) {}
     static final Map<UUID, Saut> SAUTS = new HashMap<>();
 
+    private static Runnable remise;
+    private static int delai;
+
+    static void apres(Runnable action) { remise = action; delai = 18; }
+
+    @SubscribeEvent
+    public static void attente(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || remise == null || --delai > 0) return;
+        Runnable r = remise;
+        remise = null;
+        r.run();
+    }
+
     static Vec3 cercle(Level level, BlockPos pos) {
         Direction face = level.getBlockState(pos).getValue(PanierBlock.FACING);
         return new Vec3(pos.getX() + 0.5 + face.getStepX() * 0.344, pos.getY() + 0.52,
@@ -75,6 +88,6 @@ public class Dunk {
         var inv = p.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++)
             if (inv.getItem(i).is(Basket.BALLON.get())) inv.setItem(i, ItemStack.EMPTY);
-        BallonEntity.dunk(p.level(), s.panier(), c, bloc == Basket.PANIER_ROUGE.get() ? "bleu" : "rouge");
+        BallonEntity.dunk(p, s.panier(), c, bloc == Basket.PANIER_ROUGE.get() ? "bleu" : "rouge");
     }
 }

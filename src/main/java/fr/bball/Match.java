@@ -45,6 +45,8 @@ public class Match {
     /** joueur -> équipe ("bb_rouge", "bb_bleu" ou "" à l'entraînement) */
     private static final Map<UUID, String> joueurs = new LinkedHashMap<>();
 
+    static boolean enJeu(ServerPlayer p) { return etat == Etat.JEU && joueurs.containsKey(p.getUUID()); }
+
     static void demarrer(ServerPlayer demandeur, int taille, int max) {
         if (etat != Etat.LIBRE) {
             demandeur.sendSystemMessage(Component.literal("Un match est déjà en cours : appuie sur Échap puis Quitter."));

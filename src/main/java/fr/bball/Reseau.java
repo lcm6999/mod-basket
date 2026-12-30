@@ -25,6 +25,8 @@ public class Reseau {
     static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("bball", "reseau"), () -> "1", "1"::equals, "1"::equals);
 
+    record Fiche(int[] valeurs) {}
+    record Passer() {}
     record Vote(int a, int b, int c) {}
     record Score(int rouge, int bleu, int mode) {}
     /** Côté client : dernier score reçu (mode -1 = pas de match). */
@@ -35,6 +37,22 @@ public class Reseau {
     }
 
     static void enregistrer() {
+        CANAL.registerMessage(4, Fiche.class,
+                (m, buf) -> buf.writeVarIntArray(m.valeurs()),
+                buf -> new Fiche(buf.readVarIntArray()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> Stats.client = m.valeurs());
+                    c.setPacketHandled(true);
+                });
+        CANAL.registerMessage(5, Passer.class,
+                (m, buf) -> {},
+                buf -> new Passer(),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> { if (c.getSender() != null) Passe.faire(c.getSender()); });
+                    c.setPacketHandled(true);
+                });
         CANAL.registerMessage(2, Vote.class,
                 (m, buf) -> { buf.writeInt(m.a()); buf.writeInt(m.b()); buf.writeInt(m.c()); },
                 buf -> new Vote(buf.readInt(), buf.readInt(), buf.readInt()),
