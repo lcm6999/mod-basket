@@ -17,9 +17,13 @@ public class MenuEvents {
     static final KeyMapping DUNK = new KeyMapping("Dunk", InputConstants.KEY_V, "Basket");
     private static boolean aOuvrir = false;
     private static boolean dribblait = false;
+    private static int attente = 0;
+
+    /** Rouvre le menu une demi-seconde après, le temps que le serveur ramène le joueur. */
+    static void ouvrirBientot() { attente = 10; }
 
     @SubscribeEvent
-    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; Reseau.CLIENT.clear(); Reseau.DUNKS.clear(); Reseau.score = new Reseau.Score(0, 0, -1); }
+    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; attente = 0; Reseau.CLIENT.clear(); Reseau.DUNKS.clear(); Reseau.score = new Reseau.Score(0, 0, -1); }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
@@ -30,6 +34,7 @@ public class MenuEvents {
             dribblait = dribble;
             Reseau.CANAL.sendToServer(new Reseau.Dribble(mc.player.getUUID(), dribble));
         }
+        if (attente > 0 && mc.screen == null && --attente == 0) aOuvrir = true;
         boolean touche = TOUCHE.consumeClick();
         if ((aOuvrir || touche) && mc.screen == null) {
             aOuvrir = false;

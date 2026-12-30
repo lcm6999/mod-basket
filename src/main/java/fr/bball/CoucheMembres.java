@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
@@ -69,22 +70,26 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         float force = Math.min(1f, j.walkAnimation.speed(partial));
         int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
         boolean dribble = AnimCorps.dribble(j);
+        float s = AnimCorps.sprint(j, partial);
         for (boolean droite : new boolean[] {true, false}) {
             float a = droite ? phase : phase + (float) Math.PI;
             // la cuisse balance, le genou plie quand la jambe revient vers l'avant
-            float cuisse = (float) Math.cos(a) * 55 * force;
-            float genou = (10 + Math.max(0, (float) Math.sin(a)) * 95) * force;
+            // au sprint : foulée plus grande, talon qui remonte vers les fesses
+            float cuisse = ((float) Math.cos(a) * (42 + 22 * s) - 10 * s) * force;
+            float leve = Math.max(0, (float) Math.sin(a));
+            float genou = (10 + 10 * s + leve * leve * (30 * (1 - s)) + leve * (40 + 70 * s)) * force;
             membre(ps, buf, light, o, j, droite ? jambeD : jambeG, droite ? pantD : pantG,
-                    droite ? PlayerModelPart.RIGHT_PANTS_LEG : PlayerModelPart.LEFT_PANTS_LEG, cuisse, genou);
+                    droite ? PlayerModelPart.RIGHT_PANTS_LEG : PlayerModelPart.LEFT_PANTS_LEG, cuisse, genou, 0);
             boolean ballon = AnimCorps.tientBallon(j, InteractionHand.MAIN_HAND) || AnimCorps.tientBallon(j, InteractionHand.OFF_HAND);
             boolean porteur = ballon && AnimCorps.dribbleADroite(j) == droite;
             if (porteur && dribble) continue;  // ce bras-là est dessiné par le dribble
             // les bras vont à l'opposé des jambes, coudes pliés
-            float epaule = porteur ? -35 : (float) -Math.cos(a) * 60 * force;
-            float coude = porteur ? -60 : -20 - 60 * force;
+            float epaule = porteur ? -35 - 10 * s : (float) -Math.cos(a) * (38 + 40 * s) * force;
+            float coude = porteur ? -60 : Mth.lerp(s, -15 - 30 * force, -90 + 15 * (float) Math.cos(a));
+            float ecart = (droite ? 1 : -1) * (3 + 4 * s);
             ModelPart bras = droite ? brasD : brasG;
             membre(ps, buf, light, o, j, bras, droite ? mancheD : mancheG,
-                    droite ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE, epaule, coude);
+                    droite ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE, epaule, coude, ecart);
             if (porteur) {
                 ps.pushPose();
                 bras.translateAndRotate(ps);
@@ -100,9 +105,9 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
     }
 
     private static void membre(PoseStack ps, MultiBufferSource buf, int light, int o, AbstractClientPlayer j,
-                               ModelPart peau, ModelPart habit, PlayerModelPart partie, float haut, float bas) {
-        plier(peau, haut, bas, 0, 0);
-        plier(habit, haut, bas, 0, 0);
+                               ModelPart peau, ModelPart habit, PlayerModelPart partie, float haut, float bas, float ecart) {
+        plier(peau, haut, bas, 0, ecart);
+        plier(habit, haut, bas, 0, ecart);
         // demandé à chaque membre : dessiner le ballon entre-temps ferme le tampon précédent
         VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
         peau.render(ps, vc, light, o);
@@ -142,14 +147,18 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         if (j.isInvisible()) return;
         float[] p = AnimCorps.pose(j, partial);
         if (p != null) {
+            // le dunk a des colonnes en plus pour le bras et la jambe gauches
+            boolean dunk = p.length > 9;
+            float tourne = dunk ? p[9] : 35, ecart = dunk ? -p[10] : 0;
+            float jg = dunk ? p[11] : p[5], gg = dunk ? p[12] : p[6];
             plier(brasD, p[1], p[2], 0, p[8]);
-            plier(brasG, p[3], p[4], 35, 0);
+            plier(brasG, p[3], p[4], tourne, ecart);
             plier(jambeD, p[5], p[6], 0, 0);
-            plier(jambeG, p[5], p[6], 0, 0);
+            plier(jambeG, jg, gg, 0, 0);
             plier(mancheD, p[1], p[2], 0, p[8]);
-            plier(mancheG, p[3], p[4], 35, 0);
+            plier(mancheG, p[3], p[4], tourne, ecart);
             plier(pantD, p[5], p[6], 0, 0);
-            plier(pantG, p[5], p[6], 0, 0);
+            plier(pantG, jg, gg, 0, 0);
             VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
             int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
             for (ModelPart m : new ModelPart[] {brasD, brasG, jambeD, jambeG}) m.render(ps, vc, light, o);

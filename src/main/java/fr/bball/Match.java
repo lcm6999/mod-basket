@@ -47,7 +47,7 @@ public class Match {
 
     static void demarrer(ServerPlayer demandeur, int taille, int max) {
         if (etat != Etat.LIBRE) {
-            demandeur.sendSystemMessage(Component.literal("Un match est déjà en cours : menu (B) puis QUITTER LE MATCH."));
+            demandeur.sendSystemMessage(Component.literal("Un match est déjà en cours : appuie sur Échap puis Quitter."));
             return;
         }
         MinecraftServer s = demandeur.server;
@@ -232,7 +232,7 @@ public class Match {
         dernier = null;
         oublier();
         if (mode == 0) {
-            dire(s, "Entraînement : tire autant que tu veux. Menu (B) pour quitter.");
+            dire(s, "Entraînement : tire autant que tu veux. Échap pour quitter.");
         } else {
             commande(s, "scoreboard players set Rouge bb_score 0");
             commande(s, "scoreboard players set Bleu bb_score 0");

@@ -38,7 +38,7 @@ public class DunkClient {
         }
         double u = temps / (double) Dunk.DUREE;
         Vec3 but = new Vec3(depart.x + (arrivee.x - depart.x) * u,
-                depart.y + (arrivee.y - depart.y) * Math.sin(u * Math.PI / 2),
+                depart.y + (arrivee.y - depart.y) * Math.sin(u * Math.PI / 2) + 0.45 * Math.sin(u * Math.PI),
                 depart.z + (arrivee.z - depart.z) * u);
         j.setDeltaMovement(but.subtract(j.position()));
     }

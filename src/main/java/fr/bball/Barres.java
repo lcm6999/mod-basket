@@ -12,7 +12,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Barre de force (à gauche), barre de sprint (à droite) et sprint deux fois plus rapide. */
+/** Barre de force (à gauche), barre de sprint (à droite) et sprint 1,5 fois plus rapide. */
 @Mod.EventBusSubscriber(modid = "bball", value = Dist.CLIENT)
 public class Barres {
     private static final UUID BONUS = UUID.fromString("7c1f0c52-9a0e-4f0b-9a3b-2d5e6b1a4c11");
@@ -34,9 +34,9 @@ public class Barres {
         } else if (energie < MAX) energie++;
         if (energie >= MAX / 4) epuise = false;
         if (stade && epuise) j.setSprinting(false);
-        // +100 % par-dessus le sprint normal
+        // +50 % par-dessus le sprint normal
         if (sprint && vitesse.getModifier(BONUS) == null)
-            vitesse.addTransientModifier(new AttributeModifier(BONUS, "sprint basket", 1.0,
+            vitesse.addTransientModifier(new AttributeModifier(BONUS, "sprint basket", 0.5,
                     AttributeModifier.Operation.MULTIPLY_TOTAL));
         else if (!sprint && vitesse.getModifier(BONUS) != null) vitesse.removeModifier(BONUS);
     }

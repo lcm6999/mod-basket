@@ -30,6 +30,7 @@ public class PauseMatch extends Screen {
             if (!oui) { minecraft.setScreen(this); return; }
             minecraft.setScreen(null);
             if (minecraft.player != null) minecraft.player.connection.sendCommand("basket quitter");
+            MenuEvents.ouvrirBientot();  // retour au menu avec JOUER
         }, Component.literal("Êtes-vous sûr de vouloir quitter ?"), Component.literal("Le match sera terminé."),
                 Component.literal("Oui, quitter"), Component.literal("Non")));
     }

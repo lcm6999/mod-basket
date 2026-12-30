@@ -10,7 +10,7 @@ import net.minecraftforge.fml.common.Mod;
 public class UneCase {
     static boolean dansStade(Player j) {
         return !j.isCreative() && !j.isSpectator() && j.getY() >= 195 && j.getY() <= 225
-                && j.getX() >= 19950 && j.getX() <= 20650 && j.getZ() >= 20950 && j.getZ() <= 21850;
+                && j.getX() >= 19950 && j.getX() <= 20650 && j.getZ() >= 30950 && j.getZ() <= 31850;
     }
 
     static boolean ballonAGauche(Player j) { return j.getOffhandItem().is(Basket.BALLON.get()); }

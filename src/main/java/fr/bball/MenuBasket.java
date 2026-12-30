@@ -9,6 +9,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -51,6 +52,15 @@ public class MenuBasket extends Screen {
         commande("match " + taille + " 21", true);
     }
 
+    /** Le bouton FERMER du menu ferme Minecraft, après confirmation. */
+    private void quitterLeJeu() {
+        minecraft.setScreen(new ConfirmScreen(oui -> {
+            if (oui) minecraft.stop();
+            else minecraft.setScreen(this);
+        }, Component.literal("Quitter le jeu ?"), Component.literal("Minecraft va se fermer."),
+                Component.literal("Oui, quitter"), Component.literal("Non")));
+    }
+
     private static String ouiNon(boolean b) { return b ? "OUI" : "NON"; }
 
     @Override
@@ -59,8 +69,7 @@ public class MenuBasket extends Screen {
             bouton(0, "JOUER", 0xFF2E9E3A, () -> aller(Page.JOUER));
             bouton(1, "PARAMÈTRES", 0xFFC26A1E, () -> aller(Page.PARAMETRES));
             bouton(2, "BOUTIQUE", 0xFF6A3FB5, () -> aller(Page.BOUTIQUE));
-            bouton(3, "QUITTER LE MATCH", 0xFFB02A2A, () -> commande("quitter", true));
-            bouton(4, "FERMER", 0xFF555555, this::onClose);
+            bouton(3, "FERMER", 0xFF555555, this::quitterLeJeu);
         } else if (page == Page.JOUER) {
             bouton(0, "1 CONTRE 1", 0xFF2E9E3A, () -> match(1));
             bouton(1, "2 CONTRE 2", 0xFF2E9E3A, () -> match(2));

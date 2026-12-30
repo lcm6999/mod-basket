@@ -9,6 +9,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 /** Un stade fermé dans les airs. Un stade par mode, construit une seule fois. */
 public class Stade {
@@ -29,10 +31,10 @@ public class Stade {
         panierX = mode == 3 ? 21 : mode == 2 ? 18 : 15;
         demiLong = panierX + 2;
         demiLarg = mode == 3 ? 15 : mode == 2 ? 13 : 11;
-        centre = new BlockPos(20000 + mode * 200, 200, 21000 + map * 200);
+        centre = new BlockPos(20000 + mode * 200, 200, 31000 + map * 200);
     }
 
-    int murX() { return demiLong + 3; }
+    int murX() { return demiLong + 13; }
     int murZ() { return demiLarg + 10; }
 
     /** Dernier bloc posé : s'il est là, le stade est terminé. */
@@ -55,7 +57,12 @@ public class Stade {
             for (int z = -mz + 1; z < mz; z++)
                 for (int x : new int[] {-mx, mx}) poser(l, x, y, z, mur(z, y));
         }
-        gradins(l);
+        if (map == RUE) terrainDeRue(l);
+        else {
+            gradins(l);
+            bordDuTerrain(l);
+            cubeCentral(l);
+        }
         ecran(l, 0, 0);
         for (int s : new int[] {-1, 1}) support(l, s);
         paniers(l);
@@ -63,24 +70,101 @@ public class Stade {
         return l;
     }
 
+    /** Tribunes en escalier sur les quatre côtés, coins ouverts pour circuler. */
     private void gradins(List<Pose> l) {
-        int rangs = map == RUE ? 0 : map == MAUROY ? 7 : map == BERCY ? 6 : map == LDLC ? 5 : 4;
-        Block a = map == MAUROY ? Blocks.WARPED_STAIRS : map == LDLC ? Blocks.BLACKSTONE_STAIRS
-                : map == COMET ? Blocks.DARK_PRISMARINE_STAIRS : Blocks.CRIMSON_STAIRS;
-        Block b = map == MAUROY ? Blocks.PRISMARINE_BRICK_STAIRS : map == LDLC ? Blocks.MANGROVE_STAIRS
-                : map == COMET ? Blocks.SPRUCE_STAIRS : Blocks.PURPUR_STAIRS;
+        int rangs = map == MAUROY || map == BERCY ? 7 : map == LDLC ? 6 : 5;
         for (int rang = 0; rang < rangs; rang++)
-            for (int x = -demiLong; x <= demiLong; x++)
+            for (int s : new int[] {-1, 1}) {
+                for (int x = -demiLong; x <= demiLong; x++)
+                    place(l, x, s * (demiLarg + 3 + rang), x, rang, s < 0 ? Direction.NORTH : Direction.SOUTH, s < 0 ? 8 : 0);
+                for (int z = -demiLarg; z <= demiLarg; z++)
+                    place(l, s * (demiLong + 5 + rang), z, z, rang, s < 0 ? Direction.WEST : Direction.EAST, s < 0 ? 4 : 12);
+            }
+    }
+
+    /** Une place : béton dessous, siège ou marche, et parfois un spectateur. */
+    private void place(List<Pose> l, int x, int z, int le, int rang, Direction dos, int regard) {
+        for (int y = 0; y < rang; y++) poser(l, x, y, z, Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState());
+        boolean allee = Math.floorMod(le, 9) == 4;
+        Block a = map == MAUROY ? Blocks.WARPED_STAIRS : map == LDLC ? Blocks.CRIMSON_STAIRS
+                : map == COMET ? Blocks.DARK_PRISMARINE_STAIRS : Blocks.PURPUR_STAIRS;
+        Block b = map == MAUROY ? Blocks.PRISMARINE_BRICK_STAIRS : map == LDLC ? Blocks.BLACKSTONE_STAIRS
+                : map == COMET ? Blocks.SPRUCE_STAIRS : Blocks.CRIMSON_STAIRS;
+        Block siege = allee ? Blocks.SMOOTH_QUARTZ_STAIRS : (Math.floorDiv(le + 4, 9) & 1) == 0 ? a : b;
+        poser(l, x, rang, z, siege.defaultBlockState().setValue(StairBlock.FACING, dos));
+        if (!allee && Math.floorMod(le * 7 + rang * 13, 9) == 0)
+            poser(l, x, rang + 1, z, Blocks.PLAYER_HEAD.defaultBlockState()
+                    .setValue(BlockStateProperties.ROTATION_16, regard));
+    }
+
+    /** Panneaux publicitaires, bancs des équipes et table de marque. */
+    private void bordDuTerrain(List<Pose> l) {
+        Block couleur = map == MAUROY ? Blocks.LIGHT_BLUE_CONCRETE : map == LDLC ? Blocks.RED_CONCRETE
+                : map == COMET ? Blocks.BLUE_CONCRETE : Blocks.PURPLE_CONCRETE;
+        for (int x = -demiLong; x <= demiLong; x++)
+            for (int s : new int[] {-1, 1}) {
+                int z = s * (demiLarg + 2), ax = Math.abs(x);
+                if (s < 0 && ax >= 4 && ax <= 9)        // bancs : rouge à gauche, bleu à droite
+                    poser(l, x, 0, z, (x < 0 ? Blocks.CRIMSON_STAIRS : Blocks.WARPED_STAIRS).defaultBlockState()
+                            .setValue(StairBlock.FACING, Direction.NORTH));
+                else if (s > 0 && ax <= 3)              // table de marque
+                    poser(l, x, 0, z, Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState()
+                            .setValue(BlockStateProperties.SLAB_TYPE, SlabType.TOP));
+                else poser(l, x, 0, z, (Math.floorMod(x, 8) < 4 ? couleur : Blocks.BLACK_CONCRETE).defaultBlockState());
+            }
+        for (int z = -demiLarg; z <= demiLarg; z++)
+            for (int s : new int[] {-1, 1})
+                poser(l, s * (demiLong + 4), 0, z, (Math.floorMod(z, 8) < 4 ? couleur : Blocks.BLACK_CONCRETE).defaultBlockState());
+    }
+
+    /** Écran cubique suspendu au-dessus du rond central, comme dans les vraies salles. */
+    private void cubeCentral(List<Pose> l) {
+        for (int x = -2; x <= 2; x++)
+            for (int z = -2; z <= 2; z++) {
+                boolean bord = Math.abs(x) == 2 || Math.abs(z) == 2;
+                poser(l, x, 11, z, (bord ? Blocks.IRON_BLOCK : Blocks.SEA_LANTERN).defaultBlockState());
+                if (!bord) continue;
+                poser(l, x, 12, z, (Math.abs(x) == Math.abs(z) ? Blocks.BLACK_CONCRETE : Blocks.SEA_LANTERN).defaultBlockState());
+                poser(l, x, 13, z, Blocks.BLACK_CONCRETE.defaultBlockState());
+                if (Math.abs(x) == 2 && Math.abs(z) == 2)
+                    for (int y = 14; y < toit(x, z); y++) poser(l, x, y, z, Blocks.CHAIN.defaultBlockState());
+            }
+    }
+
+    /** Terrain de rue : grillage avec deux entrées, bancs et arbres sur le trottoir. */
+    private void terrainDeRue(List<Pose> l) {
+        int gx = demiLong + 4, gz = demiLarg + 3;
+        for (int y = 0; y <= 2; y++) {
+            for (int x = -gx; x <= gx; x++)
                 for (int s : new int[] {-1, 1}) {
-                    int z = s * (demiLarg + 2 + rang);
-                    if (Math.abs(x) % 9 == 4) {  // escaliers d'accès
-                        for (int y = 0; y <= rang; y++) poser(l, x, y, z, Blocks.SMOOTH_STONE.defaultBlockState());
-                        continue;
-                    }
-                    for (int y = 0; y < rang; y++) poser(l, x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
-                    poser(l, x, rang, z, (rang % 4 < 2 ? a : b).defaultBlockState()
-                            .setValue(StairBlock.FACING, s < 0 ? Direction.NORTH : Direction.SOUTH));
+                    if (Math.abs(x) <= 1) continue;  // l'entrée
+                    BlockState g = Blocks.IRON_BARS.defaultBlockState()
+                            .setValue(BlockStateProperties.EAST, x < gx)
+                            .setValue(BlockStateProperties.WEST, x > -gx);
+                    if (Math.abs(x) == gx)
+                        g = g.setValue(s < 0 ? BlockStateProperties.SOUTH : BlockStateProperties.NORTH, true);
+                    poser(l, x, y, s * gz, g);
                 }
+            for (int z = -gz + 1; z < gz; z++)
+                for (int s : new int[] {-1, 1})
+                    poser(l, s * gx, y, z, Blocks.IRON_BARS.defaultBlockState()
+                            .setValue(BlockStateProperties.NORTH, true).setValue(BlockStateProperties.SOUTH, true));
+        }
+        for (int x = 5; x <= 8; x++)
+            for (int sx : new int[] {-1, 1})
+                for (int s : new int[] {-1, 1})
+                    poser(l, sx * x, 0, s * (demiLarg + 2), Blocks.SPRUCE_STAIRS.defaultBlockState()
+                            .setValue(StairBlock.FACING, s < 0 ? Direction.NORTH : Direction.SOUTH));
+        BlockState feuilles = Blocks.OAK_LEAVES.defaultBlockState().setValue(BlockStateProperties.PERSISTENT, true);
+        for (int ax : new int[] {-16, -6, 6, 16})
+            for (int s : new int[] {-1, 1}) {
+                int az = s * (demiLarg + 7);
+                for (int x = -1; x <= 1; x++)
+                    for (int z = -1; z <= 1; z++)
+                        for (int y = 3; y <= 5; y++)
+                            if (y < 5 || x == 0 || z == 0) poser(l, ax + x, y, az + z, feuilles);
+                for (int y = 0; y <= 3; y++) poser(l, ax, y, az, Blocks.OAK_LOG.defaultBlockState());
+            }
     }
 
     private void toiture(List<Pose> l) {
@@ -88,7 +172,7 @@ public class Stade {
         if (map == RUE) {  // ciel ouvert, avec des lampadaires
             for (int x : new int[] {-demiLong, 0, demiLong})
                 for (int s : new int[] {-1, 1}) {
-                    int z = s * (demiLarg + 4);
+                    int z = s * (demiLarg + 5);
                     for (int y = 0; y < 7; y++) poser(l, x, y, z, Blocks.IRON_BARS.defaultBlockState());
                     poser(l, x, 7, z, Blocks.SEA_LANTERN.defaultBlockState());
                 }
@@ -108,12 +192,6 @@ public class Stade {
                 if (x % 5 == 0 && z % 5 == 0) b = Blocks.SEA_LANTERN;
                 poser(l, x, toit(x, z), z, b.defaultBlockState());
             }
-        if (map == LDLC)  // cube lumineux suspendu au centre
-            for (int x = -2; x <= 2; x++)
-                for (int z = -2; z <= 2; z++)
-                    for (int y = 11; y <= 13; y++)
-                        if (Math.abs(x) == 2 || Math.abs(z) == 2)
-                            poser(l, x, y, z, (y == 12 ? Blocks.SEA_LANTERN : Blocks.BLACK_CONCRETE).defaultBlockState());
         l.add(new Pose(temoin(), Blocks.SEA_LANTERN.defaultBlockState()));
     }
 
@@ -173,6 +251,10 @@ public class Stade {
     private BlockState mur(int le, int y) {
         if (map == RUE) {  // façades d'immeubles avec fenêtres et graffitis
             int facade = Math.floorMod(le, 24) / 8;
+            int haut = facade == 0 ? 11 : facade == 1 ? 14 : 8;
+            if (y > haut) return Blocks.BARRIER.defaultBlockState();  // ciel visible, ballon retenu
+            if (y == haut) return Blocks.SMOOTH_STONE.defaultBlockState();
+            if (y <= 2 && Math.floorMod(le, 8) == 3) return Blocks.DARK_OAK_PLANKS.defaultBlockState();
             Block c = facade == 0 ? Blocks.BRICKS : facade == 1 ? Blocks.TERRACOTTA : Blocks.STONE_BRICKS;
             if (y >= 4 && y % 3 != 0 && Math.floorMod(le, 4) >= 2) c = Blocks.GLASS;
             if (y >= 1 && y <= 2 && Math.floorMod(le * 3 + y, 7) < 3)
@@ -194,6 +276,7 @@ public class Stade {
     private BlockState sol(int x, int z) {
         int ax = Math.abs(x), az = Math.abs(z);
         BlockState blanc = Blocks.WHITE_CONCRETE.defaultBlockState();
+        if (map == RUE && (ax > demiLong + 4 || az > demiLarg + 3)) return Blocks.SMOOTH_STONE.defaultBlockState();
         if (ax > demiLong || az > demiLarg)
             return (map == RUE ? Blocks.STONE : map == COMET ? Blocks.BLUE_TERRACOTTA : map == LDLC ? Blocks.BLACK_CONCRETE
                     : map == MAUROY ? Blocks.LIGHT_BLUE_TERRACOTTA : Blocks.DARK_OAK_PLANKS).defaultBlockState();
