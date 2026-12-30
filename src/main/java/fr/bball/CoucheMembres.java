@@ -1,0 +1,108 @@
+package fr.bball;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+/** Redessine les bras et les jambes en deux morceaux, avec le skin du joueur. */
+public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+    private final ModelPart brasD, brasG, mancheD, mancheG, jambeD, jambeG, pantD, pantG;
+
+    public CoucheMembres(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent, boolean fin) {
+        super(parent);
+        int w = fin ? 3 : 4;
+        float py = fin ? 2.5f : 2f;
+        brasD = bras(40, 16, fin ? -2 : -3, w, -5, py, 0f);
+        brasG = bras(32, 48, -1, w, 5, py, 0f);
+        mancheD = bras(40, 32, fin ? -2 : -3, w, -5, py, 0.25f);
+        mancheG = bras(48, 48, -1, w, 5, py, 0.25f);
+        jambeD = jambe(0, 16, -1.9f, 0f);
+        jambeG = jambe(16, 48, 1.9f, 0f);
+        pantD = jambe(0, 32, -1.9f, 0.25f);
+        pantG = jambe(0, 48, 1.9f, 0.25f);
+    }
+
+    private static ModelPart bras(int u, int v, float x, int w, float px, float py, float gonfle) {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition haut = mesh.getRoot().addOrReplaceChild("haut", CubeListBuilder.create().texOffs(u, v)
+                .addBox(x, -2, -2, w, 6, 4, new CubeDeformation(gonfle)), PartPose.offset(px, py, 0));
+        haut.addOrReplaceChild("bas", CubeListBuilder.create().texOffs(u, v + 6)
+                .addBox(-w / 2f, 0, -2, w, 6, 4, new CubeDeformation(gonfle)), PartPose.offset(x + w / 2f, 4, 0));
+        return LayerDefinition.create(mesh, 64, 64).bakeRoot().getChild("haut");
+    }
+
+    private static ModelPart jambe(int u, int v, float px, float gonfle) {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition haut = mesh.getRoot().addOrReplaceChild("haut", CubeListBuilder.create().texOffs(u, v)
+                .addBox(-2, 0, -2, 4, 6, 4, new CubeDeformation(gonfle)), PartPose.offset(px, 12, 0));
+        haut.addOrReplaceChild("bas", CubeListBuilder.create().texOffs(u, v + 6)
+                .addBox(-2, 0, -2, 4, 6, 4, new CubeDeformation(gonfle)), PartPose.offset(0, 6, 0));
+        return LayerDefinition.create(mesh, 64, 64).bakeRoot().getChild("haut");
+    }
+
+    private static void plier(ModelPart m, float haut, float bas, float tourne, float ecart) {
+        float r = (float) Math.PI / 180f;
+        m.xRot = haut * r;
+        m.yRot = tourne * r;
+        m.zRot = ecart * r;
+        m.getChild("bas").xRot = bas * r;
+    }
+
+    @Override
+    public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float a, float b,
+                       float partial, float age, float tete, float pitch) {
+        if (j.isInvisible()) return;
+        float[] p = AnimCorps.pose(j, partial);
+        if (p != null) {
+            plier(brasD, p[1], p[2], 0, p[8]);
+            plier(brasG, p[3], p[4], 35, 0);
+            plier(jambeD, p[5], p[6], 0, 0);
+            plier(jambeG, p[5], p[6], 0, 0);
+            plier(mancheD, p[1], p[2], 0, p[8]);
+            plier(mancheG, p[3], p[4], 35, 0);
+            plier(pantD, p[5], p[6], 0, 0);
+            plier(pantG, p[5], p[6], 0, 0);
+            VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
+            int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
+            for (ModelPart m : new ModelPart[] {brasD, brasG, jambeD, jambeG}) m.render(ps, vc, light, o);
+            if (j.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE)) mancheD.render(ps, vc, light, o);
+            if (j.isModelPartShown(PlayerModelPart.LEFT_SLEEVE)) mancheG.render(ps, vc, light, o);
+            if (j.isModelPartShown(PlayerModelPart.RIGHT_PANTS_LEG)) pantD.render(ps, vc, light, o);
+            if (j.isModelPartShown(PlayerModelPart.LEFT_PANTS_LEG)) pantG.render(ps, vc, light, o);
+        }
+        for (InteractionHand main : InteractionHand.values()) {
+            if (!AnimCorps.tientBallon(j, main)) continue;
+            boolean droite = (main == InteractionHand.MAIN_HAND) == (j.getMainArm() == HumanoidArm.RIGHT);
+            ps.pushPose();
+            if (p != null) {
+                ModelPart m = droite ? brasD : brasG;
+                m.translateAndRotate(ps);
+                m.getChild("bas").translateAndRotate(ps);
+                ps.translate(0, 8 / 16f, -2 / 16f);
+            } else {
+                (droite ? getParentModel().rightArm : getParentModel().leftArm).translateAndRotate(ps);
+                ps.translate((droite ? -1 : 1) / 16f, 11 / 16f, -3 / 16f);
+            }
+            ps.scale(0.7f, 0.7f, 0.7f);
+            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE,
+                    light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());
+            ps.popPose();
+        }
+    }
+}

@@ -1,27 +1,39 @@
 package fr.bball;
 
-import dev.kosmx.playerAnim.api.layered.IAnimation;
-import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
-import dev.kosmx.playerAnim.api.layered.ModifierLayer;
-import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
-import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
-import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
+import com.mojang.math.Axis;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = "bball", value = Dist.CLIENT)
 public class AnimCorps {
-    private static final ResourceLocation COUCHE = new ResourceLocation("bball", "corps");
-    private static final java.util.Map<UUID, String> EN_CHARGE = new java.util.HashMap<>();
+    // temps, bras droit, coude, bras gauche, coude, jambe, genou, inclinaison, ecart du bras droit (degres)
+    private static final float[][][] CHARGE = {
+        {{0,-30,-60,-30,-50,0,0,0,0},{8,-55,-115,-55,-100,-35,70,0,0},{12,-100,-95,-90,-80,-20,40,0,0},{20,-105,-95,-92,-80,-20,40,0,0}},
+        {{0,-30,-60,-30,-50,0,0,0,0},{9,-50,-110,-50,-95,-50,100,0,0},{20,-115,-110,-105,-90,-40,80,8,0}},
+        {{0,-30,-60,-30,-50,0,0,0,0},{9,-20,-40,-60,-90,-30,60,0,35},{20,-15,-20,-70,-90,-30,60,0,60}}};
+    private static final float[][][] LACHER = {
+        {{0,-105,-95,-92,-80,-20,40,0,0},{3,-160,0,-120,-50,0,0,0,0},{10,-150,0,-70,-40,-10,20,0,0},{16,-145,0,-20,0,-25,50,0,0}},
+        {{0,-115,-110,-105,-90,-40,80,8,0},{4,-165,-5,-130,-60,-35,25,22,0},{10,-160,0,-110,-50,-50,70,25,0},{18,-20,0,-10,0,-10,20,0,0}},
+        {{0,-15,-20,-70,-90,-30,60,0,60},{4,0,0,-70,-85,-5,10,0,165},{10,0,-20,-60,-80,0,0,0,190},{18,-10,0,-10,0,-10,20,0,0}}};
 
-    static void enregistrer() {
-        PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(COUCHE, 42, joueur -> new ModifierLayer<IAnimation>());
+    private static class Etat { int style; int debut; boolean charge = true; }
+    private static final Map<UUID, Etat> ETATS = new HashMap<>();
+    private static boolean pousse = false;
+
+    static boolean tientBallon(Player j, InteractionHand main) {
+        return j.getItemInHand(main).getItem() == Basket.BALLON.get();
     }
 
     @SubscribeEvent
@@ -30,21 +42,74 @@ public class AnimCorps {
         if (e.phase != TickEvent.Phase.END || monde == null) return;
         for (AbstractClientPlayer j : monde.players()) {
             boolean charge = j.isUsingItem() && j.getUseItem().getItem() == Basket.BALLON.get();
-            if (charge && !EN_CHARGE.containsKey(j.getUUID())) {
-                String style = j.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND ? "kareem"
-                        : j.isShiftKeyDown() ? "jordan" : "curry";
-                EN_CHARGE.put(j.getUUID(), style);
-                jouer(j, "charge_" + style);
-            } else if (!charge && EN_CHARGE.containsKey(j.getUUID())) {
-                jouer(j, "lacher_" + EN_CHARGE.remove(j.getUUID()));
+            Etat s = ETATS.get(j.getUUID());
+            if (charge && (s == null || !s.charge)) {
+                s = new Etat();
+                s.style = j.getUsedItemHand() == InteractionHand.OFF_HAND ? 2 : j.isShiftKeyDown() ? 1 : 0;
+                s.debut = j.tickCount;
+                ETATS.put(j.getUUID(), s);
+            } else if (!charge && s != null) {
+                if (s.charge) {
+                    s.charge = false;
+                    s.debut = j.tickCount;
+                } else {
+                    float[][] k = LACHER[s.style];
+                    if (j.tickCount - s.debut > k[k.length - 1][0]) ETATS.remove(j.getUUID());
+                }
             }
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void jouer(AbstractClientPlayer j, String nom) {
-        var couche = (ModifierLayer<IAnimation>) PlayerAnimationAccess.getPlayerAssociatedData(j).get(COUCHE);
-        var anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation("bball", nom));
-        if (couche != null && anim != null) couche.setAnimation(new KeyframeAnimationPlayer(anim));
+    /** Pose actuelle du joueur, ou null s'il ne tire pas. */
+    static float[] pose(Player j, float partial) {
+        Etat s = ETATS.get(j.getUUID());
+        if (s == null) return null;
+        float[][] k = (s.charge ? CHARGE : LACHER)[s.style];
+        float t = Math.max(0, j.tickCount + partial - s.debut);
+        for (int i = 1; i < k.length; i++) {
+            if (t <= k[i][0]) {
+                float u = (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]);
+                u = u * u * (3 - 2 * u);
+                float[] r = new float[9];
+                for (int n = 0; n < 9; n++) r[n] = Mth.lerp(u, k[i - 1][n], k[i][n]);
+                return r;
+            }
+        }
+        return k[k.length - 1];
+    }
+
+    private static void cacher(PlayerModel<?> m, boolean cache) {
+        m.rightArm.skipDraw = cache; m.leftArm.skipDraw = cache;
+        m.rightLeg.skipDraw = cache; m.leftLeg.skipDraw = cache;
+        m.rightSleeve.skipDraw = cache; m.leftSleeve.skipDraw = cache;
+        m.rightPants.skipDraw = cache; m.leftPants.skipDraw = cache;
+    }
+
+    @SubscribeEvent
+    public static void avant(RenderPlayerEvent.Pre e) {
+        Player j = e.getEntity();
+        float[] p = pose(j, e.getPartialTick());
+        pousse = p != null;
+        if (!pousse) return;
+        cacher(e.getRenderer().getModel(), true);
+        var ps = e.getPoseStack();
+        ps.pushPose();
+        // le corps descend quand les genoux plient, pour garder les pieds au sol
+        double a = Math.toRadians(p[5]), b = Math.toRadians(p[5] + p[6]);
+        ps.translate(0, -(12 - 6 * Math.cos(a) - 6 * Math.cos(b)) / 16.0 * 0.94, 0);
+        float yaw = Mth.rotLerp(e.getPartialTick(), j.yBodyRotO, j.yBodyRot);
+        ps.translate(0, 0.75, 0);
+        ps.mulPose(Axis.YP.rotationDegrees(-yaw));
+        ps.mulPose(Axis.XP.rotationDegrees(-p[7]));
+        ps.mulPose(Axis.YP.rotationDegrees(yaw));
+        ps.translate(0, -0.75, 0);
+    }
+
+    @SubscribeEvent
+    public static void apres(RenderPlayerEvent.Post e) {
+        if (!pousse) return;
+        pousse = false;
+        cacher(e.getRenderer().getModel(), false);
+        e.getPoseStack().popPose();
     }
 }

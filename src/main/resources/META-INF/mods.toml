@@ -6,10 +6,3 @@ license="All Rights Reserved"
 modId="bball"
 version="1.0.0"
 displayName="Basket"
-
-[[dependencies.bball]]
-modId="playeranimator"
-mandatory=true
-versionRange="[1.0.2-rc1,)"
-ordering="NONE"
-side="CLIENT"
