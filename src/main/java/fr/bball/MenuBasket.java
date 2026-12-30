@@ -77,7 +77,7 @@ public class MenuBasket extends Screen {
             String[] noms = {"PRÉCISION", "VITESSE", "STAMINA", "PASSE", "POWER", "GROW UP"};
             boolean grand = vues[Stats.GRAND] > 0;
             int sprint = 8 + 2 * vues[Stats.STAMINA];
-            String[] bonus = {"Panier : +" + Math.round(vues[Stats.PRECISION] * 35 / 5.5f) + " %",
+            String[] bonus = {"Visée aidée : " + 10 * vues[Stats.PRECISION] + " %",
                     "Vitesse : +" + 5 * vues[Stats.VITESSE] + " %",
                     "Sprint : " + (grand ? sprint / 2 : sprint) + " s",
                     "Passe : +" + Math.round(vues[Stats.PASSE] * 1500 / 70f) + " %",

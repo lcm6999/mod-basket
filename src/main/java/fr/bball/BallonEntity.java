@@ -22,9 +22,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class BallonEntity extends ThrowableItemProjectile {
-    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> PRECISION =
-            net.minecraft.network.syncher.SynchedEntityData.defineId(BallonEntity.class,
-                    net.minecraft.network.syncher.EntityDataSerializers.INT);
     private Vec3 depart;
     java.util.UUID cible;  // destinataire d'une passe
 
@@ -33,17 +30,6 @@ public class BallonEntity extends ThrowableItemProjectile {
         super(type, owner, level);
         depart = owner.position();
     }
-
-    @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(PRECISION, 0);
-    }
-
-    void setPrecision(int niveau) { entityData.set(PRECISION, niveau); }
-
-    /** Rayon dans lequel le ballon rentre : s'agrandit avec la précision. */
-    private double rayon() { return 0.55 + 0.035 * entityData.get(PRECISION); }
 
     @Override
     public Packet<ClientGamePacketListener> getAddEntityPacket() { return NetworkHooks.getEntitySpawningPacket(this); }
@@ -73,7 +59,7 @@ public class BallonEntity extends ThrowableItemProjectile {
                     Direction face = level().getBlockState(pos).getValue(PanierBlock.FACING);
                     double cx = pos.getX() + 0.5 + face.getStepX() * 0.344;
                     double cz = pos.getZ() + 0.5 + face.getStepZ() * 0.344;
-                    if (Math.hypot(p.x - cx, p.z - cz) > rayon()) continue;
+                    if (Math.hypot(p.x - cx, p.z - cz) > 0.55) continue;
                     panier(bloc == Basket.PANIER_ROUGE.get() ? "bleu" : "rouge", pos.immutable());
                     return;
                 }
@@ -111,8 +97,8 @@ public class BallonEntity extends ThrowableItemProjectile {
                 double cx = pos.getX() + 0.5 + face.getStepX() * 0.344;
                 double cz = pos.getZ() + 0.5 + face.getStepZ() * 0.344;
                 double d = Math.hypot(p.x - cx, p.z - cz);
-                if (d > rayon() && d < rayon() + 0.33) {
-                    double sens = d < rayon() + 0.15 ? -1 : 1;  // bord intérieur : revient vers le trou
+                if (d > 0.55 && d < 0.88) {
+                    double sens = d < 0.7 ? -1 : 1;  // bord intérieur : revient vers le trou
                     double nx = (p.x - cx) / d * sens, nz = (p.z - cz) / d * sens;
                     setPos(p.x, cercle + 0.05, p.z);
                     rebond(v.x * 0.4 + nx * 0.12, Math.abs(v.y) * 0.5 + 0.05, v.z * 0.4 + nz * 0.12);
