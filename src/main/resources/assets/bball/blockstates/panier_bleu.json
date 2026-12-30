@@ -1,19 +1,67 @@
 {
  "variants": {
-  "facing=north": {
+  "facing=north,filet=0": {
    "model": "bball:block/panier_bleu",
    "y": 0
   },
-  "facing=east": {
+  "facing=north,filet=1": {
+   "model": "bball:block/panier_bleu_1",
+   "y": 0
+  },
+  "facing=north,filet=2": {
+   "model": "bball:block/panier_bleu_2",
+   "y": 0
+  },
+  "facing=north,filet=3": {
+   "model": "bball:block/panier_bleu_3",
+   "y": 0
+  },
+  "facing=east,filet=0": {
    "model": "bball:block/panier_bleu",
    "y": 90
   },
-  "facing=south": {
+  "facing=east,filet=1": {
+   "model": "bball:block/panier_bleu_1",
+   "y": 90
+  },
+  "facing=east,filet=2": {
+   "model": "bball:block/panier_bleu_2",
+   "y": 90
+  },
+  "facing=east,filet=3": {
+   "model": "bball:block/panier_bleu_3",
+   "y": 90
+  },
+  "facing=south,filet=0": {
    "model": "bball:block/panier_bleu",
    "y": 180
   },
-  "facing=west": {
+  "facing=south,filet=1": {
+   "model": "bball:block/panier_bleu_1",
+   "y": 180
+  },
+  "facing=south,filet=2": {
+   "model": "bball:block/panier_bleu_2",
+   "y": 180
+  },
+  "facing=south,filet=3": {
+   "model": "bball:block/panier_bleu_3",
+   "y": 180
+  },
+  "facing=west,filet=0": {
    "model": "bball:block/panier_bleu",
+   "y": 270
+  },
+  "facing=west,filet=1": {
+   "model": "bball:block/panier_bleu_1",
+   "y": 270
+  },
+  "facing=west,filet=2": {
+   "model": "bball:block/panier_bleu_2",
+   "y": 270
+  },
+  "facing=west,filet=3": {
+   "model": "bball:block/panier_bleu_3",
    "y": 270
   }
  }

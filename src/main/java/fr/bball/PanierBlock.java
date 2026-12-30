@@ -12,9 +12,29 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class PanierBlock extends HorizontalDirectionalBlock {
+    /** 0 = au repos, 1 à 3 = images du filet qui bouge */
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty FILET =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("filet", 0, 3);
+
+    static void secouer(net.minecraft.world.level.Level level, BlockPos pos, int image) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof PanierBlock)) return;
+        level.setBlock(pos, s.setValue(FILET, image), 3);
+        level.scheduleTick(pos, s.getBlock(), 4);
+    }
+
+    @Override
+    public void tick(BlockState s, net.minecraft.server.level.ServerLevel level, BlockPos pos,
+                     net.minecraft.util.RandomSource alea) {
+        int image = s.getValue(FILET);
+        if (image == 0) return;
+        level.setBlock(pos, s.setValue(FILET, (image + 1) % 4), 3);
+        if (image < 3) level.scheduleTick(pos, this, 4);
+    }
+
     public PanierBlock(Properties p) {
         super(p);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(FILET, 0));
     }
 
     @Override
@@ -33,5 +53,5 @@ public class PanierBlock extends HorizontalDirectionalBlock {
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(FACING); }
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(FACING, FILET); }
 }

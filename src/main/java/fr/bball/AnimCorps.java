@@ -41,6 +41,9 @@ public class AnimCorps {
         var monde = Minecraft.getInstance().level;
         if (e.phase != TickEvent.Phase.END || monde == null) return;
         for (AbstractClientPlayer j : monde.players()) {
+            if (dribble(j) && j.tickCount % 10 == 5)
+                monde.playLocalSound(j.getX(), j.getY(), j.getZ(), net.minecraft.sounds.SoundEvents.SLIME_BLOCK_HIT,
+                        net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.7f, false);
             boolean charge = j.isUsingItem() && j.getUseItem().getItem() == Basket.BALLON.get();
             Etat s = ETATS.get(j.getUUID());
             if (charge && (s == null || !s.charge)) {
@@ -58,6 +61,21 @@ public class AnimCorps {
                 }
             }
         }
+    }
+
+    /** Le joueur dribble quand il tient le ballon au sol sans être en train de tirer. */
+    static boolean dribble(Player j) {
+        return !ETATS.containsKey(j.getUUID()) && j.onGround() && !j.isPassenger()
+                && (tientBallon(j, InteractionHand.MAIN_HAND) || tientBallon(j, InteractionHand.OFF_HAND));
+    }
+
+    static boolean dribbleADroite(Player j) {
+        return tientBallon(j, InteractionHand.MAIN_HAND) == (j.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
+    }
+
+    /** 1 = ballon dans la main, 0 = ballon au sol. Un rebond toutes les 10 ticks. */
+    static float hauteurDribble(Player j, float partial) {
+        return (float) Math.abs(Math.cos((j.tickCount + partial) * Math.PI / 10));
     }
 
     /** Pose actuelle du joueur, ou null s'il ne tire pas. */
@@ -85,12 +103,20 @@ public class AnimCorps {
         m.rightPants.skipDraw = cache; m.leftPants.skipDraw = cache;
     }
 
+    private static void cacherBras(PlayerModel<?> m, boolean droite, boolean cache) {
+        (droite ? m.rightArm : m.leftArm).skipDraw = cache;
+        (droite ? m.rightSleeve : m.leftSleeve).skipDraw = cache;
+    }
+
     @SubscribeEvent
     public static void avant(RenderPlayerEvent.Pre e) {
         Player j = e.getEntity();
         float[] p = pose(j, e.getPartialTick());
         pousse = p != null;
-        if (!pousse) return;
+        if (!pousse) {
+            if (dribble(j)) cacherBras(e.getRenderer().getModel(), dribbleADroite(j), true);
+            return;
+        }
         cacher(e.getRenderer().getModel(), true);
         var ps = e.getPoseStack();
         ps.pushPose();
@@ -107,9 +133,12 @@ public class AnimCorps {
 
     @SubscribeEvent
     public static void apres(RenderPlayerEvent.Post e) {
+        var m = e.getRenderer().getModel();
+        cacherBras(m, true, false);
+        cacherBras(m, false, false);
         if (!pousse) return;
         pousse = false;
-        cacher(e.getRenderer().getModel(), false);
+        cacher(m, false);
         e.getPoseStack().popPose();
     }
 }

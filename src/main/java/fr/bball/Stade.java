@@ -20,10 +20,10 @@ public class Stade {
     final BlockPos centre;
 
     Stade(int mode) {
-        panierX = mode == 3 ? 17 : mode == 2 ? 14 : 11;
+        panierX = mode == 3 ? 21 : mode == 2 ? 18 : 15;
         demiLong = panierX + 2;
-        demiLarg = mode == 3 ? 13 : mode == 2 ? 11 : 9;
-        centre = new BlockPos(20000 + mode * 200, 200, 20000);
+        demiLarg = mode == 3 ? 15 : mode == 2 ? 13 : 11;
+        centre = new BlockPos(20000 + mode * 200, 200, 20600);
     }
 
     int murX() { return demiLong + 3; }
@@ -62,9 +62,7 @@ public class Stade {
                 }
             }
         }
-        // poteaux des paniers
-        for (int s : new int[] {-1, 1})
-            for (int y = 0; y <= 3; y++) poser(l, s * (panierX + 1), y, 0, Blocks.IRON_BARS.defaultBlockState());
+        for (int s : new int[] {-1, 1}) support(l, s);
         paniers(l);
         // toit fermé, avec des lampes
         for (int x = -mx; x <= mx; x++)
@@ -77,6 +75,23 @@ public class Stade {
             }
         l.add(new Pose(temoin(), Blocks.SEA_LANTERN.defaultBlockState()));
         return l;
+    }
+
+    /** Support incliné : socle derrière la ligne de fond, bras blanc qui monte jusqu'à la planche. */
+    private void support(List<Pose> l, int s) {
+        Direction dedans = s < 0 ? Direction.EAST : Direction.WEST;
+        BlockState dessus = Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, dedans);
+        BlockState dessous = Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, dedans.getOpposite())
+                .setValue(StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP);
+        for (int k = 1; k <= 3; k++) {
+            poser(l, s * (panierX + k), 4 - k, 0, dessus);
+            poser(l, s * (panierX + k), 3 - k, 0, dessous);
+        }
+        for (int k = 3; k <= 4; k++) {
+            for (int z : new int[] {-1, 1}) poser(l, s * (panierX + k), 0, z, Blocks.BLUE_WOOL.defaultBlockState());
+        }
+        poser(l, s * (panierX + 4), 0, 0, Blocks.QUARTZ_BLOCK.defaultBlockState());
+        poser(l, s * (panierX + 4), 1, 0, Blocks.BLUE_WOOL.defaultBlockState());
     }
 
     /** Remis à chaque match, au cas où un panier aurait été cassé. */
@@ -104,12 +119,12 @@ public class Stade {
         double rond = Math.sqrt(x * x + z * z);
         if (rond >= 2.5 && rond < 3.5) return blanc;
         double panier = Math.hypot(ax - panierX, z);
-        if (az <= 9 && panier >= 10 && panier < 11) return blanc;           // ligne à 3 points
+        if (az <= demiLarg - 2 && panier >= 12 && panier < 13) return blanc;           // ligne à 3 points
         if (ax >= panierX - 5 && az <= 3) {                                 // raquette
             if (ax == panierX - 5 || az == 3) return blanc;
             return (x < 0 ? Blocks.RED_CONCRETE : Blocks.BLUE_CONCRETE).defaultBlockState();
         }
-        if (panier < 10) return Blocks.BIRCH_PLANKS.defaultBlockState();
+        if (panier < 12) return Blocks.BIRCH_PLANKS.defaultBlockState();
         return Blocks.STRIPPED_OAK_WOOD.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
     }
 }

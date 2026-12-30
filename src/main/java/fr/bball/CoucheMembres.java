@@ -64,6 +64,27 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         m.getChild("bas").xRot = bas * r;
     }
 
+    private void dribbler(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float partial) {
+        boolean droite = AnimCorps.dribbleADroite(j);
+        float h = AnimCorps.hauteurDribble(j, partial);
+        ModelPart bras = droite ? brasD : brasG;
+        ModelPart manche = droite ? mancheD : mancheG;
+        plier(bras, -20 - 25 * h, -25 - 30 * h, 0, 0);
+        plier(manche, -20 - 25 * h, -25 - 30 * h, 0, 0);
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
+        int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
+        bras.render(ps, vc, light, o);
+        if (j.isModelPartShown(droite ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE))
+            manche.render(ps, vc, light, o);
+        ps.pushPose();
+        // repère du modèle : y vers le bas, les pieds sont à y = 1.5
+        ps.translate((droite ? -7 : 7) / 16f, 1.3f - 0.5f * h, -8 / 16f);
+        ps.scale(0.7f, 0.7f, 0.7f);
+        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE,
+                light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());
+        ps.popPose();
+    }
+
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float a, float b,
                        float partial, float age, float tete, float pitch) {
@@ -85,6 +106,10 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             if (j.isModelPartShown(PlayerModelPart.LEFT_SLEEVE)) mancheG.render(ps, vc, light, o);
             if (j.isModelPartShown(PlayerModelPart.RIGHT_PANTS_LEG)) pantD.render(ps, vc, light, o);
             if (j.isModelPartShown(PlayerModelPart.LEFT_PANTS_LEG)) pantG.render(ps, vc, light, o);
+        }
+        if (p == null && AnimCorps.dribble(j)) {
+            dribbler(ps, buf, light, j, partial);
+            return;
         }
         for (InteractionHand main : InteractionHand.values()) {
             if (!AnimCorps.tientBallon(j, main)) continue;

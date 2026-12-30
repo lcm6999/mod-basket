@@ -40,7 +40,9 @@ public class BallonEntity extends ThrowableItemProjectile {
     public void tick() {
         Vec3 avant = position();
         super.tick();
-        if (level().isClientSide || isRemoved()) return;
+        if (isRemoved()) return;
+        if (physiquePanier(avant)) return;
+        if (level().isClientSide) return;
         Vec3 apres = position();
         for (int y = (int) Math.floor(apres.y) - 1; y <= (int) Math.floor(avant.y); y++) {
             double cercle = y + 0.52;
@@ -54,7 +56,7 @@ public class BallonEntity extends ThrowableItemProjectile {
                     Direction face = level().getBlockState(pos).getValue(PanierBlock.FACING);
                     double cx = pos.getX() + 0.5 + face.getStepX() * 0.344;
                     double cz = pos.getZ() + 0.5 + face.getStepZ() * 0.344;
-                    if (Math.hypot(p.x - cx, p.z - cz) > 0.65) continue;
+                    if (Math.hypot(p.x - cx, p.z - cz) > 0.55) continue;
                     panier(bloc == Basket.PANIER_ROUGE.get() ? "bleu" : "rouge", pos.immutable());
                     return;
                 }
@@ -63,12 +65,65 @@ public class BallonEntity extends ThrowableItemProjectile {
         if (tickCount > 200) tomber();
     }
 
+    /** Rebond sur la planche et sur le cercle. Vrai si le ballon a rebondi. */
+    private boolean physiquePanier(Vec3 avant) {
+        Vec3 apres = position();
+        BlockPos milieu = BlockPos.containing(apres);
+        for (BlockPos pos : BlockPos.betweenClosed(milieu.offset(-2, -2, -2), milieu.offset(2, 1, 2))) {
+            var etat = level().getBlockState(pos);
+            if (!(etat.getBlock() instanceof PanierBlock)) continue;
+            Direction face = etat.getValue(PanierBlock.FACING);
+            Vec3 v = getDeltaMovement();
+            // planche : la forme du bloc, grossie du rayon du ballon (position = bas du ballon)
+            var planche = etat.getShape(level(), pos).bounds().move(pos).inflate(0.2);
+            Vec3 centre = new Vec3(0, 0.25, 0);
+            var choc = planche.clip(avant.add(centre), apres.add(centre));
+            if (choc.isPresent()) {
+                boolean axeX = face.getAxis() == Direction.Axis.X;
+                double vers = axeX ? v.x * face.getStepX() : v.z * face.getStepZ();
+                if (vers < 0) {  // le ballon arrive par devant
+                    setPos(choc.get().subtract(centre).add(face.getStepX() * 0.05, 0, face.getStepZ() * 0.05));
+                    rebond(axeX ? -v.x * 0.6 : v.x * 0.85, v.y * 0.85, axeX ? v.z * 0.85 : -v.z * 0.6);
+                    return true;
+                }
+            }
+            // cercle : un anneau autour du trou
+            double cercle = pos.getY() + 0.52;
+            if (avant.y > cercle && apres.y <= cercle) {
+                Vec3 p = avant.lerp(apres, (avant.y - cercle) / (avant.y - apres.y));
+                double cx = pos.getX() + 0.5 + face.getStepX() * 0.344;
+                double cz = pos.getZ() + 0.5 + face.getStepZ() * 0.344;
+                double d = Math.hypot(p.x - cx, p.z - cz);
+                if (d > 0.55 && d < 0.88) {
+                    double sens = d < 0.7 ? -1 : 1;  // bord intérieur : revient vers le trou
+                    double nx = (p.x - cx) / d * sens, nz = (p.z - cz) / d * sens;
+                    setPos(p.x, cercle + 0.05, p.z);
+                    rebond(v.x * 0.4 + nx * 0.12, Math.abs(v.y) * 0.5 + 0.05, v.z * 0.4 + nz * 0.12);
+                    if (!level().isClientSide) PanierBlock.secouer(level(), pos.immutable(), 3);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void rebond(double x, double y, double z) {
+        setDeltaMovement(x, y, z);
+        hasImpulse = true;
+        hurtMarked = true;
+        if (!level().isClientSide)
+            level().playSound(null, blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.25f, 1.8f);
+    }
+
     private void panier(String equipe, BlockPos pos) {
         MinecraftServer s = level().getServer();
         boolean axeX = level().getBlockState(pos).getValue(PanierBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.X;
         double dx = depart == null ? 0 : depart.x - pos.getX() - 0.5;
         double dz = depart == null ? 0 : depart.z - pos.getZ() - 0.5;
-        int pts = Math.hypot(dx, dz) > 10.5 || Math.abs(axeX ? dz : dx) > 9.5 ? 3 : 2;
+        int mode = Math.max(0, Math.min(3, (int) Math.round((pos.getX() - 20000) / 200.0)));
+        int demiLarg = new Stade(mode).demiLarg;
+        int pts = Math.hypot(dx, dz) > 12.5 || Math.abs(axeX ? dz : dx) > demiLarg - 1.5 ? 3 : 2;
+        PanierBlock.secouer(level(), pos, 1);
         level().playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1f, 1f);
         tomber();
         Match.panierEntrainement(pts);
