@@ -75,18 +75,20 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             float a = droite ? phase : phase + (float) Math.PI;
             // la cuisse balance, le genou plie quand la jambe revient vers l'avant
             // au sprint : foulée plus grande, talon qui remonte vers les fesses
-            float cuisse = ((float) Math.cos(a) * (42 + 22 * s) - 10 * s) * force;
+            float cuisse = Mth.lerp(s, (float) Math.cos(a) * 42, (float) Math.cos(a) * 58 - 18) * force;
+            // au sprint : genou qui monte haut devant et talon qui remonte sous les fesses
             float leve = Math.max(0, (float) Math.sin(a));
-            float genou = (10 + 10 * s + leve * leve * (30 * (1 - s)) + leve * (40 + 70 * s)) * force;
+            float retour = Math.max(0, (float) Math.sin(a + 0.6f));
+            float genou = Mth.lerp(s, 10 + leve * leve * 30 + leve * 40, 20 + retour * 105) * force;
             membre(ps, buf, light, o, j, droite ? jambeD : jambeG, droite ? pantD : pantG,
                     droite ? PlayerModelPart.RIGHT_PANTS_LEG : PlayerModelPart.LEFT_PANTS_LEG, cuisse, genou, 0);
             boolean ballon = AnimCorps.tientBallon(j, InteractionHand.MAIN_HAND) || AnimCorps.tientBallon(j, InteractionHand.OFF_HAND);
             boolean porteur = ballon && AnimCorps.dribbleADroite(j) == droite;
             if (porteur && dribble) continue;  // ce bras-là est dessiné par le dribble
             // les bras vont à l'opposé des jambes, coudes pliés
-            float epaule = porteur ? -35 - 10 * s : (float) -Math.cos(a) * (38 + 40 * s) * force;
-            float coude = porteur ? -60 : Mth.lerp(s, -15 - 30 * force, -90 + 15 * (float) Math.cos(a));
-            float ecart = (droite ? 1 : -1) * (3 + 4 * s);
+            float epaule = porteur ? -35 - 10 * s : Mth.lerp(s, (float) -Math.cos(a) * 38, (float) -Math.cos(a) * 68 + 8) * force;
+            float coude = porteur ? -60 : Mth.lerp(s, -15 - 30 * force, -95 - 20 * (float) Math.cos(a));
+            float ecart = (droite ? 1 : -1) * (3 + 5 * s);
             ModelPart bras = droite ? brasD : brasG;
             membre(ps, buf, light, o, j, bras, droite ? mancheD : mancheG,
                     droite ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE, epaule, coude, ecart);

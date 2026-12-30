@@ -198,7 +198,7 @@ public class AnimCorps {
                 float yaw = Mth.rotLerp(e.getPartialTick(), j.yBodyRotO, j.yBodyRot);
                 ps.translate(0, 0.75 + Math.abs(Math.sin(phase)) * (0.03 + 0.07 * s2) * force, 0);
                 ps.mulPose(Axis.YP.rotationDegrees(-yaw));
-                ps.mulPose(Axis.XP.rotationDegrees(-3 * force - 14 * s2));
+                ps.mulPose(Axis.XP.rotationDegrees(-3 * force - 17 * s2));
                 ps.mulPose(Axis.YP.rotationDegrees(yaw));
                 ps.translate(0, -0.75, 0);
             } else if (dribble(j)) cacherBras(e.getRenderer().getModel(), dribbleADroite(j), true);

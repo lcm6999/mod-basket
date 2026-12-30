@@ -75,15 +75,19 @@ public class MenuBasket extends Screen {
         } else if (page == Page.STATS) {
             vues = Stats.client;
             String[] noms = {"PRÉCISION", "VITESSE", "STAMINA", "PASSE"};
+            String[] bonus = {"Tir recentré : +" + 6 * vues[Stats.PRECISION] + " %",
+                    "Vitesse : +" + 3 * vues[Stats.VITESSE] + " %",
+                    "Sprint : " + (8 + vues[Stats.STAMINA]) + " secondes",
+                    "Passe : +" + Math.round(vues[Stats.PASSE] * 900 / 70f) + " % plus rapide"};
             int w = Math.min(230, width - 40);
             for (int i = 0; i < 4; i++) {
                 int n = i + 1;
-                addRenderableWidget(new Bouton((width - w) / 2, height / 2 - 34 + i * 25, w, 21,
-                        noms[i] + " " + vues[n] + "/" + Stats.MAX + "  +", 0xFF2D3FB0, () -> commande("stat " + n, false)));
+                addRenderableWidget(new Bouton((width - w) / 2, height / 2 - 36 + i * 28, w, 26,
+                        noms[i] + " " + vues[n] + "/" + Stats.MAX + "  +\n" + bonus[i], 0xFF2D3FB0, () -> commande("stat " + n, false)));
             }
-            addRenderableWidget(new Bouton((width - w) / 2, height / 2 + 68, w / 2 - 4, 21, "RESET", 0xFFB02A2A,
+            addRenderableWidget(new Bouton((width - w) / 2, height / 2 + 78, w / 2 - 4, 21, "RESET", 0xFFB02A2A,
                     () -> commande("statreset", false)));
-            addRenderableWidget(new Bouton(width / 2 + 4, height / 2 + 68, w / 2 - 4, 21, "RETOUR", 0xFF555555,
+            addRenderableWidget(new Bouton(width / 2 + 4, height / 2 + 78, w / 2 - 4, 21, "RETOUR", 0xFF555555,
                     () -> aller(Page.ACCUEIL)));
         } else if (page == Page.JOUER) {
             bouton(0, "1 CONTRE 1", 0xFF2E9E3A, () -> match(1));
@@ -392,8 +396,8 @@ public class MenuBasket extends Screen {
             g.pose().translate(0, 0, 400);
             g.fill(0, 0, width, height, 0xAA000000);
             int w = Math.min(280, width - 16), x = (width - w) / 2, y = height / 2 - 105;
-            g.fill(x - 2, y - 2, x + w + 2, y + 202, 0xFFFFC21E);
-            g.fill(x, y, x + w, y + 200, 0xFF1B1F2E);
+            g.fill(x - 2, y - 2, x + w + 2, y + 209, 0xFFFFC21E);
+            g.fill(x, y, x + w, y + 207, 0xFF1B1F2E);
             g.drawCenteredString(font, "STATS", width / 2, y + 7, 0xFFFFC21E);
             g.drawCenteredString(font, "Matchs : " + v[Stats.MATCHS] + "   Victoires : " + v[Stats.VICTOIRES]
                     + "   Points : " + v[Stats.POINTS], width / 2, y + 21, 0xFFFFFFFF);
@@ -487,7 +491,13 @@ public class MenuBasket extends Screen {
             }
             g.fill(x + 10, y + 3, x + 32, y + h - 3, 0x66000000);
             g.renderItem(icone, x + 13, y + (h - 16) / 2);
-            g.drawCenteredString(Minecraft.getInstance().font, getMessage(), x + w / 2 + 18, y + (h - 8) / 2, 0xFFFFFFFF);
+            var police = Minecraft.getInstance().font;
+            String[] lignes = getMessage().getString().split("\n");
+            if (lignes.length == 1) g.drawCenteredString(police, lignes[0], x + w / 2 + 18, y + (h - 8) / 2, 0xFFFFFFFF);
+            else {  // nom de la stat, puis son bonus en dessous
+                g.drawCenteredString(police, lignes[0], x + w / 2 + 18, y + 4, 0xFFFFFFFF);
+                g.drawCenteredString(police, lignes[1], x + w / 2 + 18, y + 15, 0xFFFFE08A);
+            }
         }
 
         @Override
