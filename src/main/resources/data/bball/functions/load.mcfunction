@@ -8,3 +8,4 @@ team add bb_bleu "Bleu"
 team modify bb_bleu color blue
 team modify bb_bleu friendlyFire false
 tellraw @a "Basket charge : /function bball:terrain"
+execute unless score #max bb matches 1.. run scoreboard players set #max bb 21

@@ -1,5 +1,6 @@
 package fr.bball;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,8 +14,20 @@ public class Commandes {
     @SubscribeEvent
     public static void enregistrer(RegisterCommandsEvent e) {
         var racine = Commands.literal("basket");
-        for (String n : new String[] {"rouge", "bleu", "start"})
+        for (String n : new String[] {"rouge", "bleu"})
             racine.then(Commands.literal(n).executes(c -> lancer(c, "function bball:" + n)));
+        racine.then(Commands.literal("auto").executes(c -> lancer(c, "team leave @s")));
+        racine.then(Commands.literal("match")
+                .then(Commands.argument("taille", IntegerArgumentType.integer(0, 3))
+                        .then(Commands.argument("points", IntegerArgumentType.integer(1, 99)).executes(c -> {
+                            Match.demarrer(c.getSource().getPlayerOrException(),
+                                    IntegerArgumentType.getInteger(c, "taille"), IntegerArgumentType.getInteger(c, "points"));
+                            return 1;
+                        }))));
+        racine.then(Commands.literal("quitter").executes(c -> {
+            Match.quitter(c.getSource().getPlayerOrException());
+            return 1;
+        }));
         racine.then(Commands.literal("ballon")
                 .executes(c -> lancer(c, "execute unless score #jeu bb matches 1 run give @s bball:ballon")));
         // réservé à l'hôte / aux OP : le terrain efface des blocs

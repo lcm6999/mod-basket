@@ -15,14 +15,14 @@ public class Vue {
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.options.getCameraType() == CameraType.FIRST_PERSON)
+        if (Reglages.vue3e && mc.player != null && mc.options.getCameraType() == CameraType.FIRST_PERSON)
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
     }
 
     @SubscribeEvent
     public static void viseur(RenderGuiOverlayEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
-        if (e.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type() || mc.player == null
+        if (!Reglages.viseur || e.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type() || mc.player == null
                 || mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) return;
         var g = e.getGuiGraphics();
         int x = g.guiWidth() / 2, y = g.guiHeight() / 2;

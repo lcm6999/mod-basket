@@ -20,10 +20,10 @@ public class PanierBlock extends HorizontalDirectionalBlock {
     @Override
     public VoxelShape getShape(BlockState s, BlockGetter l, BlockPos pos, CollisionContext c) {
         return switch (s.getValue(FACING)) {
-            case SOUTH -> Block.box(0, 10, 0, 16, 24, 2);
-            case EAST -> Block.box(0, 10, 0, 2, 24, 16);
-            case WEST -> Block.box(14, 10, 0, 16, 24, 16);
-            default -> Block.box(0, 10, 14, 16, 24, 16);
+            case SOUTH -> Block.box(-14, 4, 0, 30, 32, 2);
+            case EAST -> Block.box(0, 4, -14, 2, 32, 30);
+            case WEST -> Block.box(14, 4, -14, 16, 32, 30);
+            default -> Block.box(-14, 4, 14, 30, 32, 16);
         };
     }
 

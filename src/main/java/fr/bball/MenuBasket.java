@@ -5,11 +5,11 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.RenderType;
 import org.joml.Matrix4f;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
@@ -18,9 +18,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 
 public class MenuBasket extends Screen {
-    private enum Page { ACCUEIL, JOUER, BOUTIQUE }
+    private enum Page { ACCUEIL, JOUER, BOUTIQUE, PARAMETRES }
     private Page page = Page.ACCUEIL;
     private static final ResourceLocation FOND = new ResourceLocation("bball", "textures/gui/fond.png");
+
+    private static int equipe = 0;   // 0 = auto, 1 = rouge, 2 = bleue
 
     public MenuBasket() { super(Component.literal("Basket")); }
 
@@ -36,25 +38,66 @@ public class MenuBasket extends Screen {
         if (fermer) onClose();
     }
 
+    private void reglage(int ligne, String texte, int couleur, Runnable action) {
+        int w = Math.min(230, width - 40);
+        addRenderableWidget(new Bouton((width - w) / 2, height / 2 - 62 + ligne * 25, w, 21, texte, couleur, () -> {
+            action.run();
+            Reglages.sauver();
+            rebuildWidgets();
+        }));
+    }
+
+    private void match(int taille) {
+        commande("match " + taille + " " + Reglages.points, true);
+    }
+
+    private static String ouiNon(boolean b) { return b ? "OUI" : "NON"; }
+
     @Override
     protected void init() {
         if (page == Page.ACCUEIL) {
             bouton(0, "JOUER", 0xFF2E9E3A, () -> aller(Page.JOUER));
-            bouton(1, "PARAMÈTRES", 0xFFC26A1E, () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)));
+            bouton(1, "PARAMÈTRES", 0xFFC26A1E, () -> aller(Page.PARAMETRES));
             bouton(2, "BOUTIQUE", 0xFF6A3FB5, () -> aller(Page.BOUTIQUE));
-            bouton(3, "FERMER", 0xFF555555, this::onClose);
+            bouton(3, "QUITTER LE MATCH", 0xFFB02A2A, () -> commande("quitter", true));
+            bouton(4, "FERMER", 0xFF555555, this::onClose);
         } else if (page == Page.JOUER) {
-            bouton(0, "ÉQUIPE ROUGE", 0xFFB02A2A, () -> commande("rouge", false));
-            bouton(1, "ÉQUIPE BLEUE", 0xFF2D3FB0, () -> commande("bleu", false));
-            bouton(2, "CRÉER LE TERRAIN", 0xFFC26A1E, () -> commande("terrain", true));
-            bouton(3, "LANCER LE MATCH", 0xFF2E9E3A, () -> commande("start", true));
-            bouton(4, "RETOUR", 0xFF555555, () -> aller(Page.ACCUEIL));
+            bouton(0, "1 CONTRE 1", 0xFF2E9E3A, () -> match(1));
+            bouton(1, "2 CONTRE 2", 0xFF2E9E3A, () -> match(2));
+            bouton(2, "3 CONTRE 3", 0xFF2E9E3A, () -> match(3));
+            bouton(3, "ENTRAÎNEMENT", 0xFFC26A1E, () -> match(0));
+            String[] noms = {"ÉQUIPE : AUTO", "ÉQUIPE : ROUGE", "ÉQUIPE : BLEUE"};
+            int[] couleurs = {0xFF6A3FB5, 0xFFB02A2A, 0xFF2D3FB0};
+            bouton(4, noms[equipe], couleurs[equipe], () -> {
+                equipe = (equipe + 1) % 3;
+                commande(new String[] {"auto", "rouge", "bleu"}[equipe], false);
+                rebuildWidgets();
+            });
+            bouton(5, "RETOUR", 0xFF555555, () -> aller(Page.ACCUEIL));
+        } else if (page == Page.PARAMETRES) {
+            reglage(0, "VUE 3e PERSONNE : " + ouiNon(Reglages.vue3e), 0xFF2D3FB0, () -> {
+                Reglages.vue3e = !Reglages.vue3e;
+                if (!Reglages.vue3e) minecraft.options.setCameraType(CameraType.FIRST_PERSON);
+            });
+            reglage(1, "VISEUR : " + ouiNon(Reglages.viseur), 0xFF2D3FB0, () -> Reglages.viseur = !Reglages.viseur);
+            reglage(2, "MENU AU DÉMARRAGE : " + ouiNon(Reglages.menuDemarrage), 0xFF2D3FB0,
+                    () -> Reglages.menuDemarrage = !Reglages.menuDemarrage);
+            reglage(3, "POINTS POUR GAGNER : " + Reglages.points, 0xFFC26A1E,
+                    () -> Reglages.points = Reglages.points == 11 ? 21 : Reglages.points == 21 ? 31 : 11);
+            reglage(4, "FERMER", 0xFF555555, () -> page = Page.ACCUEIL);
         } else {
             bouton(0, "BALLON (gratuit)", 0xFFC26A1E, () -> commande("ballon", false));
             bouton(1, "PANIER ROUGE (gratuit)", 0xFFB02A2A, () -> commande("panier_rouge", false));
             bouton(2, "PANIER BLEU (gratuit)", 0xFF2D3FB0, () -> commande("panier_bleu", false));
             bouton(3, "RETOUR", 0xFF555555, () -> aller(Page.ACCUEIL));
         }
+    }
+
+    /** Échap ferme d'abord la fenêtre des paramètres. */
+    @Override
+    public void onClose() {
+        if (page == Page.PARAMETRES) aller(Page.ACCUEIL);
+        else super.onClose();
     }
 
     // ---- match anime en 3D ----
@@ -186,7 +229,7 @@ public class MenuBasket extends Screen {
         }
     }
 
-    private void match(GuiGraphics g) {
+    private void animation(GuiGraphics g) {
         float t = (System.currentTimeMillis() % 12000) / 1000f;
         float angle = 0.13f * (float) Math.sin(System.currentTimeMillis() % 20000 / 20000.0 * Math.PI * 2);
         cos = (float) Math.cos(angle); sin = (float) Math.sin(angle);
@@ -296,7 +339,7 @@ public class MenuBasket extends Screen {
     public void render(GuiGraphics g, int mx, int my, float partial) {
         g.blit(FOND, 0, 0, width, height, 0, 0, 960, 540, 960, 540);
         g.fillGradient(0, 0, width, height / 3, 0xAA000000, 0x00000000);
-        match(g);
+        animation(g);
 
         g.pose().pushPose();
         g.pose().translate(16, 16, 0);
@@ -316,7 +359,20 @@ public class MenuBasket extends Screen {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x, y, taille, x - mx, y - taille * 1.5f - my, minecraft.player);
             g.drawCenteredString(font, minecraft.player.getName(), x, height - 16, 0xFFFFFFFF);
         }
+        if (page != Page.PARAMETRES) {
+            super.render(g, mx, my, partial);
+            return;
+        }
+        // fenêtre pop-up par-dessus le menu (z = 400 : devant les objets et le joueur)
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        g.fill(0, 0, width, height, 0xAA000000);
+        int w = Math.min(260, width - 16), x = (width - w) / 2, y = height / 2 - 90;
+        g.fill(x - 2, y - 2, x + w + 2, y + 162, 0xFFFFC21E);
+        g.fill(x, y, x + w, y + 160, 0xFF1B1F2E);
+        g.drawCenteredString(font, "PARAMÈTRES", width / 2, y + 10, 0xFFFFC21E);
         super.render(g, mx, my, partial);
+        g.pose().popPose();
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -330,7 +386,15 @@ public class MenuBasket extends Screen {
             super(x, y, w, h, Component.literal(texte));
             this.couleur = couleur;
             this.action = action;
-            this.icone = new ItemStack(texte.startsWith("JOUER") || texte.startsWith("BALLON") || texte.startsWith("LANCER") ? Basket.BALLON.get()
+            this.icone = new ItemStack(texte.matches("[123] CONTRE.*") ? Basket.BALLON.get()
+                    : texte.startsWith("ENTRA") ? Items.TARGET
+                    : texte.startsWith("VUE") ? Items.SPYGLASS
+                    : texte.startsWith("VISEUR") ? Items.CROSSBOW
+                    : texte.startsWith("MENU") ? Items.BOOK
+                    : texte.startsWith("POINTS") ? Items.CLOCK
+                    : texte.startsWith("QUITTER") ? Items.IRON_DOOR
+                    : texte.endsWith("AUTO") ? Items.WHITE_WOOL
+                    : texte.startsWith("JOUER") || texte.startsWith("BALLON") || texte.startsWith("LANCER") ? Basket.BALLON.get()
                     : texte.startsWith("PARAM") ? Items.COMPARATOR
                     : texte.startsWith("BOUTIQUE") ? Items.EMERALD
                     : texte.startsWith("CRÉER") ? Items.BRICKS

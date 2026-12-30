@@ -43,13 +43,21 @@ public class BallonEntity extends ThrowableItemProjectile {
         if (level().isClientSide || isRemoved()) return;
         Vec3 apres = position();
         for (int y = (int) Math.floor(apres.y) - 1; y <= (int) Math.floor(avant.y); y++) {
-            double cercle = y + 0.8;
+            double cercle = y + 0.52;
             if (avant.y > cercle && apres.y <= cercle) {
                 Vec3 p = avant.lerp(apres, (avant.y - cercle) / (avant.y - apres.y));
-                BlockPos pos = BlockPos.containing(p.x, y + 0.5, p.z);
-                Block bloc = level().getBlockState(pos).getBlock();
-                if (bloc == Basket.PANIER_ROUGE.get()) { panier("bleu", pos); return; }
-                if (bloc == Basket.PANIER_BLEU.get()) { panier("rouge", pos); return; }
+                BlockPos milieu = BlockPos.containing(p.x, y + 0.5, p.z);
+                // le cercle dépasse du bloc : on regarde aussi les blocs voisins
+                for (BlockPos pos : BlockPos.betweenClosed(milieu.offset(-1, 0, -1), milieu.offset(1, 0, 1))) {
+                    Block bloc = level().getBlockState(pos).getBlock();
+                    if (bloc != Basket.PANIER_ROUGE.get() && bloc != Basket.PANIER_BLEU.get()) continue;
+                    Direction face = level().getBlockState(pos).getValue(PanierBlock.FACING);
+                    double cx = pos.getX() + 0.5 + face.getStepX() * 0.344;
+                    double cz = pos.getZ() + 0.5 + face.getStepZ() * 0.344;
+                    if (Math.hypot(p.x - cx, p.z - cz) > 0.65) continue;
+                    panier(bloc == Basket.PANIER_ROUGE.get() ? "bleu" : "rouge", pos.immutable());
+                    return;
+                }
             }
         }
         if (tickCount > 200) tomber();
@@ -63,6 +71,7 @@ public class BallonEntity extends ThrowableItemProjectile {
         int pts = Math.hypot(dx, dz) > 10.5 || Math.abs(axeX ? dz : dx) > 9.5 ? 3 : 2;
         level().playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1f, 1f);
         tomber();
+        Match.panierEntrainement(pts);
         var src = s.createCommandSourceStack().withSuppressedOutput();
         s.getCommands().performPrefixedCommand(src, "scoreboard players set #pts bb " + pts);
         s.getCommands().performPrefixedCommand(src, "execute if score #jeu bb matches 1 run function bball:marque_" + equipe);

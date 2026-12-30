@@ -16,7 +16,7 @@ public class MenuEvents {
     private static boolean aOuvrir = false;
 
     @SubscribeEvent
-    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = true; }
+    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
