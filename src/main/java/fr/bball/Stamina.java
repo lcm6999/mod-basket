@@ -10,7 +10,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Sprint en match : 15 % plus rapide, 8 s de base plus 1 s par niveau de stamina. */
+/** Sprint en match : 15 % plus rapide, 8 s de base plus 2 s par niveau de stamina. */
 @Mod.EventBusSubscriber(modid = "bball", value = Dist.CLIENT)
 public class Stamina {
     private static final UUID FATIGUE = UUID.fromString("0a9b8c7d-6e5f-4a3b-8c1d-2e3f4a5b6c7d");
@@ -29,7 +29,8 @@ public class Stamina {
             reste = 1f;
             epuise = false;
         } else {
-            int duree = 20 * (8 + Stats.client[Stats.STAMINA]);
+            int duree = 20 * (8 + 2 * Stats.client[Stats.STAMINA]);
+            if (Stats.client[Stats.GRAND] > 0) duree /= 2;  // grand : deux fois moins d'endurance
             if (j.isSprinting() && !epuise) {
                 reste -= 1f / duree;
                 pause = 15;

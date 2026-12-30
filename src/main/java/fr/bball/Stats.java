@@ -15,10 +15,14 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "bball")
 public class Stats {
     static final int LIBRES = 0, PRECISION = 1, VITESSE = 2, STAMINA = 3, PASSE = 4,
-            MATCHS = 5, VICTOIRES = 6, POINTS = 7, PANIERS = 8, TIRS = 9, DUNKS = 10, PASSES = 11;
+            MATCHS = 5, VICTOIRES = 6, POINTS = 7, PANIERS = 8, TIRS = 9, DUNKS = 10, PASSES = 11,
+            JETONS = 12, SKINS = 13, BALLONS = 14, TENUE = 15, BALLE = 16, POWER = 17, GRAND = 18;
+    /** Les stats sur lesquelles on répartit les 20 points. */
+    static final int[] REPARTIES = {PRECISION, VITESSE, STAMINA, PASSE, POWER, GRAND};
     private static final String[] CLES = {"libres", "precision", "vitesse", "stamina", "passe",
-            "matchs", "victoires", "points", "paniers", "tirs", "dunks", "passes"};
-    static final int MAX = 10, TOTAL = 10;  // 10 points à répartir, pour tout le monde
+            "matchs", "victoires", "points", "paniers", "tirs", "dunks", "passes",
+            "jetons", "skins", "ballons", "tenue", "balle", "power", "grand"};
+    static final int MAX = 10, TOTAL = 20;  // 20 points à répartir, pour tout le monde
     /** Côté client : dernières valeurs reçues du serveur. */
     static int[] client = new int[CLES.length];
     private static final UUID BONUS_VITESSE = UUID.fromString("6f1b7c2a-3d4e-4a5b-9c8d-1e2f3a4b5c6d");
@@ -34,13 +38,13 @@ public class Stats {
     static int lire(Player p, int i) {
         if (i != LIBRES) return tag(p).getInt(CLES[i]);
         int depenses = 0;
-        for (int s = PRECISION; s <= PASSE; s++) depenses += tag(p).getInt(CLES[s]);
+        for (int s : REPARTIES) depenses += tag(p).getInt(CLES[s]);
         return Math.max(0, TOTAL - depenses);
     }
 
-    /** Remet les 4 stats à zéro : les 10 points redeviennent libres. */
+    /** Remet les 4 stats à zéro : les 20 points redeviennent libres. */
     static void reinitialiser(ServerPlayer p) {
-        for (int s = PRECISION; s <= PASSE; s++) tag(p).putInt(CLES[s], 0);
+        for (int s : REPARTIES) tag(p).putInt(CLES[s], 0);
         envoyer(p);
     }
 
@@ -49,8 +53,13 @@ public class Stats {
         envoyer(p);
     }
 
+    static void ecrire(ServerPlayer p, int i, int n) {
+        tag(p).putInt(CLES[i], n);
+        envoyer(p);
+    }
+
     static void ameliorer(ServerPlayer p, int i) {
-        if (i < PRECISION || i > PASSE || lire(p, LIBRES) <= 0 || lire(p, i) >= MAX) return;
+        if (java.util.Arrays.stream(REPARTIES).noneMatch(s -> s == i) || lire(p, LIBRES) <= 0 || lire(p, i) >= MAX) return;
         ajouter(p, i, 1);
     }
 
@@ -71,7 +80,7 @@ public class Stats {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || p.tickCount % 10 != 0) return;
         var a = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (a == null) return;
-        double bonus = Match.enJeu(p) ? 0.03 * lire(p, VITESSE) : 0;
+        double bonus = Match.enJeu(p) ? 0.05 * lire(p, VITESSE) + 0.02 * lire(p, GRAND) : 0;
         var actuel = a.getModifier(BONUS_VITESSE);
         if (actuel != null && actuel.getAmount() == bonus) return;
         a.removeModifier(BONUS_VITESSE);

@@ -30,33 +30,15 @@ public class BallonItem extends Item {
 
     private static float charge(int reste) { return Math.min((72000 - reste) / 20f, 1f); }
 
-    /** Précision : ramène la direction du tir vers le panier visé (6 % par niveau). */
-    private static void viser(BallonEntity b, net.minecraft.server.level.ServerPlayer p) {
-        int niveau = Stats.lire(p, Stats.PRECISION);
-        if (niveau == 0) return;
-        var v = b.getDeltaMovement();
-        double tir = Math.atan2(v.z, v.x), ecart = 0, mieux = Math.toRadians(20);
-        var ici = p.blockPosition();
-        for (var pos : net.minecraft.core.BlockPos.betweenClosed(ici.offset(-30, -2, -30), ici.offset(30, 8, 30))) {
-            if (!(p.level().getBlockState(pos).getBlock() instanceof PanierBlock)) continue;
-            var c = Dunk.cercle(p.level(), pos);
-            double d = Math.atan2(c.z - b.getZ(), c.x - b.getX()) - tir;
-            d = Math.atan2(Math.sin(d), Math.cos(d));
-            if (Math.abs(d) < mieux) { mieux = Math.abs(d); ecart = d; }
-        }
-        double angle = tir + ecart * 0.06 * niveau, force = Math.hypot(v.x, v.z);
-        b.setDeltaMovement(Math.cos(angle) * force, v.y, Math.sin(angle) * force);
-    }
-
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity qui, int reste) {
         if (!(qui instanceof Player player)) return;
         if (!level.isClientSide) {
             BallonEntity b = new BallonEntity(Basket.BALLON_LANCE.get(), player, level);
-            b.shootFromRotation(player, player.getXRot() - 10f, player.getYRot(), 0f, 0.35f + 0.85f * charge(reste), 0.2f);
+            b.shootFromRotation(player, player.getXRot() - 10f, player.getYRot(), 0f, (0.35f + 0.85f * charge(reste)) * (1f + 0.06f * (level.isClientSide ? 0 : Stats.lire(player, Stats.POWER))), 0.2f);
             b.setPos(b.getX(), b.getY() + 0.5, b.getZ());
             if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                viser(b, sp);
+                b.setPrecision(Stats.lire(sp, Stats.PRECISION));
                 if (Match.enJeu(sp)) Stats.ajouter(sp, Stats.TIRS, 1);
             }
             level.addFreshEntity(b);

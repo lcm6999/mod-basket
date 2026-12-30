@@ -26,7 +26,7 @@ public class MenuEvents {
     static void ouvrirBientot() { attente = 10; }
 
     @SubscribeEvent
-    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; attente = 0; Reseau.CLIENT.clear(); Reseau.DUNKS.clear(); Reseau.score = new Reseau.Score(0, 0, -1); }
+    public static void connexion(ClientPlayerNetworkEvent.LoggingIn e) { aOuvrir = Reglages.menuDemarrage; dribblait = false; attente = 0; Reseau.CLIENT.clear(); Reseau.DUNKS.clear(); Taille.CLIENT.clear(); Reseau.score = new Reseau.Score(0, 0, -1); }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {

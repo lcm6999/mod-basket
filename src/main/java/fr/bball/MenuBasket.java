@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 
 public class MenuBasket extends Screen {
-    private enum Page { ACCUEIL, JOUER, BOUTIQUE, PARAMETRES, STATS }
+    private enum Page { ACCUEIL, JOUER, BOUTIQUE, PARAMETRES, STATS, SKINS, BALLES, OBJETS }
     private int[] vues;
     private Page page = Page.ACCUEIL;
     private static final ResourceLocation FOND = new ResourceLocation("bball", "textures/gui/fond.png");
@@ -74,20 +74,25 @@ public class MenuBasket extends Screen {
             bouton(4, "FERMER", 0xFF555555, this::quitterLeJeu);
         } else if (page == Page.STATS) {
             vues = Stats.client;
-            String[] noms = {"PRÉCISION", "VITESSE", "STAMINA", "PASSE"};
-            String[] bonus = {"Tir recentré : +" + 6 * vues[Stats.PRECISION] + " %",
-                    "Vitesse : +" + 3 * vues[Stats.VITESSE] + " %",
-                    "Sprint : " + (8 + vues[Stats.STAMINA]) + " secondes",
-                    "Passe : +" + Math.round(vues[Stats.PASSE] * 900 / 70f) + " % plus rapide"};
-            int w = Math.min(230, width - 40);
-            for (int i = 0; i < 4; i++) {
-                int n = i + 1;
-                addRenderableWidget(new Bouton((width - w) / 2, height / 2 - 36 + i * 28, w, 26,
-                        noms[i] + " " + vues[n] + "/" + Stats.MAX + "  +\n" + bonus[i], 0xFF2D3FB0, () -> commande("stat " + n, false)));
+            String[] noms = {"PRÉCISION", "VITESSE", "STAMINA", "PASSE", "POWER", "GROW UP"};
+            boolean grand = vues[Stats.GRAND] > 0;
+            int sprint = 8 + 2 * vues[Stats.STAMINA];
+            String[] bonus = {"Panier : +" + Math.round(vues[Stats.PRECISION] * 35 / 5.5f) + " %",
+                    "Vitesse : +" + 5 * vues[Stats.VITESSE] + " %",
+                    "Sprint : " + (grand ? sprint / 2 : sprint) + " s",
+                    "Passe : +" + Math.round(vues[Stats.PASSE] * 1500 / 70f) + " %",
+                    "Tir : +" + 6 * vues[Stats.POWER] + " %",
+                    "Taille +" + Math.round(5.5f * vues[Stats.GRAND]) + " %" + (grand ? ", stamina /2" : "")};
+            int w = Math.min(380, width - 20);
+            for (int i = 0; i < 6; i++) {
+                int n = i + 1, stat = Stats.REPARTIES[i];
+                addRenderableWidget(new Bouton((width - w) / 2 + i % 2 * (w / 2 + 3), height / 2 - 30 + i / 2 * 30,
+                        w / 2 - 3, 26, noms[i] + " " + vues[stat] + "/" + Stats.MAX + "  +\n" + bonus[i],
+                        0xFF2D3FB0, () -> commande("stat " + n, false)));
             }
-            addRenderableWidget(new Bouton((width - w) / 2, height / 2 + 78, w / 2 - 4, 21, "RESET", 0xFFB02A2A,
+            addRenderableWidget(new Bouton((width - w) / 2, height / 2 + 64, w / 2 - 4, 21, "RESET", 0xFFB02A2A,
                     () -> commande("statreset", false)));
-            addRenderableWidget(new Bouton(width / 2 + 4, height / 2 + 78, w / 2 - 4, 21, "RETOUR", 0xFF555555,
+            addRenderableWidget(new Bouton(width / 2 + 4, height / 2 + 64, w / 2 - 4, 21, "RETOUR", 0xFF555555,
                     () -> aller(Page.ACCUEIL)));
         } else if (page == Page.JOUER) {
             bouton(0, "1 CONTRE 1", 0xFF2E9E3A, () -> match(1));
@@ -111,11 +116,30 @@ public class MenuBasket extends Screen {
             reglage(2, "MENU AU DÉMARRAGE : " + ouiNon(Reglages.menuDemarrage), 0xFF2D3FB0,
                     () -> Reglages.menuDemarrage = !Reglages.menuDemarrage);
             reglage(3, "FERMER", 0xFF555555, () -> page = Page.ACCUEIL);
+        } else if (page == Page.BOUTIQUE) {
+            bouton(0, "SKINS JOUEUR", 0xFF6A3FB5, () -> aller(Page.SKINS));
+            bouton(1, "SKINS BALLON", 0xFFC26A1E, () -> aller(Page.BALLES));
+            bouton(2, "OBJETS", 0xFF2E9E3A, () -> aller(Page.OBJETS));
+            bouton(3, "RETOUR", 0xFF555555, () -> aller(Page.ACCUEIL));
+        } else if (page == Page.SKINS || page == Page.BALLES) {
+            vues = Stats.client;
+            int type = page == Page.SKINS ? 0 : 1;
+            String[] noms = type == 0 ? Tenues.SKINS : Tenues.BALLES;
+            int[] prix = type == 0 ? Tenues.PRIX_SKINS : Tenues.PRIX_BALLES;
+            int porte = vues[type == 0 ? Stats.TENUE : Stats.BALLE];
+            int achats = vues[type == 0 ? Stats.SKINS : Stats.BALLONS];
+            for (int i = 0; i < noms.length; i++) {
+                int n = i;
+                String etat = porte == n ? "Équipé" : n == 0 || (achats & 1 << n) != 0 ? "Mettre" : prix[n] + " jetons";
+                bouton(i, noms[i] + "\n" + etat, porte == n ? 0xFF2E9E3A : 0xFF6A3FB5,
+                        () -> commande("boutique " + type + " " + n, false));
+            }
+            bouton(noms.length, "RETOUR", 0xFF555555, () -> aller(Page.BOUTIQUE));
         } else {
             bouton(0, "BALLON (gratuit)", 0xFFC26A1E, () -> commande("ballon", false));
             bouton(1, "PANIER ROUGE (gratuit)", 0xFFB02A2A, () -> commande("panier_rouge", false));
             bouton(2, "PANIER BLEU (gratuit)", 0xFF2D3FB0, () -> commande("panier_bleu", false));
-            bouton(3, "RETOUR", 0xFF555555, () -> aller(Page.ACCUEIL));
+            bouton(3, "RETOUR", 0xFF555555, () -> aller(Page.BOUTIQUE));
         }
     }
 
@@ -128,7 +152,7 @@ public class MenuBasket extends Screen {
 
     @Override
     public void tick() {
-        if (page == Page.STATS && vues != Stats.client) rebuildWidgets();
+        if ((page == Page.STATS || page == Page.SKINS || page == Page.BALLES) && vues != Stats.client) rebuildWidgets();
     }
 
     // ---- match anime en 3D ----
@@ -390,14 +414,16 @@ public class MenuBasket extends Screen {
             InventoryScreen.renderEntityInInventoryFollowsMouse(g, x, y, taille, x - mx, y - taille * 1.5f - my, minecraft.player);
             g.drawCenteredString(font, minecraft.player.getName(), x, height - 16, 0xFFFFFFFF);
         }
+        if (page == Page.BOUTIQUE || page == Page.SKINS || page == Page.BALLES)
+            g.drawString(font, "Jetons : " + Stats.client[Stats.JETONS], 16, 46, 0xFFFFC21E);
         if (page == Page.STATS) {
             int[] v = Stats.client;
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
             g.fill(0, 0, width, height, 0xAA000000);
-            int w = Math.min(280, width - 16), x = (width - w) / 2, y = height / 2 - 105;
-            g.fill(x - 2, y - 2, x + w + 2, y + 209, 0xFFFFC21E);
-            g.fill(x, y, x + w, y + 207, 0xFF1B1F2E);
+            int w = Math.min(400, width - 8), x = (width - w) / 2, y = height / 2 - 100;
+            g.fill(x - 2, y - 2, x + w + 2, y + 194, 0xFFFFC21E);
+            g.fill(x, y, x + w, y + 192, 0xFF1B1F2E);
             g.drawCenteredString(font, "STATS", width / 2, y + 7, 0xFFFFC21E);
             g.drawCenteredString(font, "Matchs : " + v[Stats.MATCHS] + "   Victoires : " + v[Stats.VICTOIRES]
                     + "   Points : " + v[Stats.POINTS], width / 2, y + 21, 0xFFFFFFFF);
@@ -435,10 +461,17 @@ public class MenuBasket extends Screen {
             super(x, y, w, h, Component.literal(texte));
             this.couleur = couleur;
             this.action = action;
-            this.icone = new ItemStack(texte.matches("[123] CONTRE.*") ? Basket.BALLON.get()
+            this.icone = new ItemStack(texte.endsWith("jetons") ? Items.GOLD_NUGGET
+                    : texte.endsWith("Équipé") ? Items.LIME_DYE
+                    : texte.endsWith("Mettre") ? Items.CHEST
+                    : texte.startsWith("OBJETS") ? Items.CHEST
+                    : texte.startsWith("SKINS") ? Items.ARMOR_STAND
+                    : texte.matches("[123] CONTRE.*") ? Basket.BALLON.get()
                     : texte.startsWith("ENTRA") ? Items.TARGET
                     : texte.startsWith("STATS") ? Items.PAPER
                     : texte.startsWith("PRÉCISION") ? Items.TARGET
+                    : texte.startsWith("GROW") ? Items.BONE_MEAL
+                    : texte.startsWith("POWER") ? Items.BLAZE_POWDER
                     : texte.startsWith("VITESSE") ? Items.FEATHER
                     : texte.startsWith("STAMINA") ? Items.GOLDEN_APPLE
                     : texte.startsWith("PASSE") ? Basket.BALLON.get()

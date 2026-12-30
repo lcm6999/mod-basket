@@ -47,6 +47,23 @@ public class Match {
 
     static boolean enJeu(ServerPlayer p) { return etat == Etat.JEU && joueurs.containsKey(p.getUUID()); }
 
+    private static void recompenser(MinecraftServer s) {
+        Objective o = s.getScoreboard().getObjective("bb_score");
+        if (o == null) return;
+        int r = s.getScoreboard().getOrCreatePlayerScore("Rouge", o).getScore();
+        int b = s.getScoreboard().getOrCreatePlayerScore("Bleu", o).getScore();
+        for (Map.Entry<UUID, String> j : joueurs.entrySet()) {
+            ServerPlayer p = s.getPlayerList().getPlayer(j.getKey());
+            if (p == null) continue;
+            boolean gagne = j.getValue().equals("bb_rouge") ? r > b : b > r;
+            int gain = Tenues.PAR_MATCH + (gagne ? Tenues.BONUS_VICTOIRE : 0);
+            Stats.ajouter(p, Stats.MATCHS, 1);
+            if (gagne) Stats.ajouter(p, Stats.VICTOIRES, 1);
+            Stats.ajouter(p, Stats.JETONS, gain);
+            p.sendSystemMessage(Component.literal("+" + gain + " jetons pour la boutique !"));
+        }
+    }
+
     static void demarrer(ServerPlayer demandeur, int taille, int max) {
         if (etat != Etat.LIBRE) {
             demandeur.sendSystemMessage(Component.literal("Un match est déjà en cours : appuie sur Échap puis Quitter."));
@@ -195,7 +212,7 @@ public class Match {
                 sorties(s);
                 regles(s);
                 if (mode == 0) entrainement(s);
-                else if (jeu(s) == 0) { etat = Etat.FIN; temps = 100; }
+                else if (jeu(s) == 0) { recompenser(s); etat = Etat.FIN; temps = 100; }
             }
             case FIN -> { if (--temps <= 0) terminer(s); }
             default -> {}

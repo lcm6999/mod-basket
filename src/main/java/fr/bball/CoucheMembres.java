@@ -75,7 +75,8 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             float a = droite ? phase : phase + (float) Math.PI;
             // la cuisse balance, le genou plie quand la jambe revient vers l'avant
             // au sprint : foulée plus grande, talon qui remonte vers les fesses
-            float cuisse = Mth.lerp(s, (float) Math.cos(a) * 42, (float) Math.cos(a) * 58 - 18) * force;
+            float cuisse = Mth.lerp(s, (float) Math.cos(a) * 42, (float) Math.cos(a) * 58 - 8) * force
+                    - AnimCorps.inclinaison(force, s);  // les jambes restent sous le corps
             // au sprint : genou qui monte haut devant et talon qui remonte sous les fesses
             float leve = Math.max(0, (float) Math.sin(a));
             float retour = Math.max(0, (float) Math.sin(a + 0.6f));
@@ -86,7 +87,8 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             boolean porteur = ballon && AnimCorps.dribbleADroite(j) == droite;
             if (porteur && dribble) continue;  // ce bras-là est dessiné par le dribble
             // les bras vont à l'opposé des jambes, coudes pliés
-            float epaule = porteur ? -35 - 10 * s : Mth.lerp(s, (float) -Math.cos(a) * 38, (float) -Math.cos(a) * 68 + 8) * force;
+            float epaule = porteur ? -35 - 10 * s : Mth.lerp(s, (float) -Math.cos(a) * 38, (float) -Math.cos(a) * 68 + 8) * force
+                    - 0.6f * AnimCorps.inclinaison(force, s);
             float coude = porteur ? -60 : Mth.lerp(s, -15 - 30 * force, -95 - 20 * (float) Math.cos(a));
             float ecart = (droite ? 1 : -1) * (3 + 5 * s);
             ModelPart bras = droite ? brasD : brasG;
@@ -98,8 +100,8 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
                 bras.getChild("bas").translateAndRotate(ps);
                 ps.translate(0, 8 / 16f, -2 / 16f);
                 ps.scale(0.7f, 0.7f, 0.7f);
-                Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()),
-                        ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());
+                Minecraft.getInstance().getItemRenderer().renderStatic(j, new ItemStack(Basket.BALLON.get()),
+                        ItemDisplayContext.NONE, false, ps, buf, j.level(), light, OverlayTexture.NO_OVERLAY, j.getId());
                 ps.popPose();
             }
         }
@@ -111,7 +113,7 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         plier(peau, haut, bas, 0, ecart);
         plier(habit, haut, bas, 0, ecart);
         // demandé à chaque membre : dessiner le ballon entre-temps ferme le tampon précédent
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(peau(j)));
         peau.render(ps, vc, light, o);
         if (j.isModelPartShown(partie)) habit.render(ps, vc, light, o);
     }
@@ -129,7 +131,7 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         ModelPart manche = droite ? mancheD : mancheG;
         plier(bras, -20 - 25 * h, -25 - 30 * h, 0, 0);
         plier(manche, -20 - 25 * h, -25 - 30 * h, 0, 0);
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(peau(j)));
         int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
         bras.render(ps, vc, light, o);
         if (j.isModelPartShown(droite ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE))
@@ -138,15 +140,43 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
         // repère du modèle : y vers le bas, les pieds sont à y = 1.5
         ps.translate(x / 16f, 1.3f - 0.5f * h, -8 / 16f);
         ps.scale(0.7f, 0.7f, 0.7f);
-        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE,
-                light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());
+        Minecraft.getInstance().getItemRenderer().renderStatic(j, new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE, false, ps,
+                buf, j.level(), light, OverlayTexture.NO_OVERLAY, j.getId());
         ps.popPose();
+    }
+
+    /** Skin acheté : redessine les parties normales du joueur avec la texture choisie. */
+    private void corps(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float partial) {
+        var m = getParentModel();
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(peau(j)));
+        int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
+        java.util.List<ModelPart> parties = new java.util.ArrayList<>(java.util.List.of(m.head, m.body));
+        if (AnimCorps.pose(j, partial) == null && !AnimCorps.court(j)) {
+            parties.add(m.rightLeg);
+            parties.add(m.leftLeg);
+            boolean dribble = AnimCorps.dribble(j), droite = dribble && AnimCorps.dribbleADroite(j);
+            if (!dribble || !droite) parties.add(m.rightArm);
+            if (!dribble || droite) parties.add(m.leftArm);
+        }
+        for (ModelPart partie : parties) {
+            boolean cache = partie.skipDraw;
+            partie.skipDraw = false;
+            partie.render(ps, vc, light, o);
+            partie.skipDraw = cache;
+        }
+    }
+
+    private static net.minecraft.resources.ResourceLocation peau(AbstractClientPlayer j) {
+        int[] t = Tenues.CLIENT.get(j.getUUID());
+        return t == null || t[0] == 0 ? j.getSkinTextureLocation()
+                : new net.minecraft.resources.ResourceLocation("bball", "textures/skins/" + t[0] + ".png");
     }
 
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer j, float a, float b,
                        float partial, float age, float tete, float pitch) {
         if (j.isInvisible()) return;
+        if (Tenues.porteUnSkin(j)) corps(ps, buf, light, j, partial);
         float[] p = AnimCorps.pose(j, partial);
         if (p != null) {
             // le dunk a des colonnes en plus pour le bras et la jambe gauches
@@ -161,7 +191,7 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
             plier(mancheG, p[3], p[4], tourne, ecart);
             plier(pantD, p[5], p[6], 0, 0);
             plier(pantG, jg, gg, 0, 0);
-            VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(j.getSkinTextureLocation()));
+            VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucent(peau(j)));
             int o = LivingEntityRenderer.getOverlayCoords(j, 0f);
             for (ModelPart m : new ModelPart[] {brasD, brasG, jambeD, jambeG}) m.render(ps, vc, light, o);
             if (j.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE)) mancheD.render(ps, vc, light, o);
@@ -191,8 +221,8 @@ public class CoucheMembres extends RenderLayer<AbstractClientPlayer, PlayerModel
                 ps.translate((droite ? -1 : 1) / 16f, 11 / 16f, -3 / 16f);
             }
             ps.scale(0.7f, 0.7f, 0.7f);
-            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE,
-                    light, OverlayTexture.NO_OVERLAY, ps, buf, j.level(), j.getId());
+            Minecraft.getInstance().getItemRenderer().renderStatic(j, new ItemStack(Basket.BALLON.get()), ItemDisplayContext.NONE, false, ps,
+                    buf, j.level(), light, OverlayTexture.NO_OVERLAY, j.getId());
             ps.popPose();
         }
     }

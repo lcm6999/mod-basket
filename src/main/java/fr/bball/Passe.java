@@ -31,7 +31,7 @@ public class Passe {
         BallonEntity b = new BallonEntity(Basket.BALLON_LANCE.get(), p, p.level());
         b.setPos(p.getX(), p.getY() + 1.1, p.getZ());
         Vec3 but = cible.position().add(0, 0.9, 0).subtract(b.position());
-        double vitesse = 0.7 + 0.09 * Stats.lire(p, Stats.PASSE);
+        double vitesse = 0.7 + 0.15 * Stats.lire(p, Stats.PASSE);
         b.setNoGravity(true);
         b.setDeltaMovement(but.normalize().scale(vitesse));
         b.cible = cible.getUUID();

@@ -27,6 +27,8 @@ public class Reseau {
 
     record Fiche(int[] valeurs) {}
     record Passer() {}
+    record Grand(UUID joueur, int niveau) {}
+    record Tenue(UUID joueur, int skin, int balle) {}
     record Lever() {}
     record Bras(UUID joueur) {}
     record Vote(int a, int b, int c) {}
@@ -70,6 +72,26 @@ public class Reseau {
                     var c = ctx.get();
                     c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
                             net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () -> AnimCorps.leverBras(m.joueur())));
+                    c.setPacketHandled(true);
+                });
+        CANAL.registerMessage(8, Tenue.class,
+                (m, buf) -> { buf.writeUUID(m.joueur()); buf.writeInt(m.skin()); buf.writeInt(m.balle()); },
+                buf -> new Tenue(buf.readUUID(), buf.readInt(), buf.readInt()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                            net.minecraftforge.api.distmarker.Dist.CLIENT,
+                            () -> () -> Tenues.CLIENT.put(m.joueur(), new int[] {m.skin(), m.balle()})));
+                    c.setPacketHandled(true);
+                });
+        CANAL.registerMessage(9, Grand.class,
+                (m, buf) -> { buf.writeUUID(m.joueur()); buf.writeInt(m.niveau()); },
+                buf -> new Grand(buf.readUUID(), buf.readInt()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                            net.minecraftforge.api.distmarker.Dist.CLIENT,
+                            () -> () -> AnimCorps.grandir(m.joueur(), m.niveau())));
                     c.setPacketHandled(true);
                 });
         CANAL.registerMessage(2, Vote.class,

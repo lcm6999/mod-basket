@@ -50,6 +50,15 @@ public class AnimCorps {
     // bras tendus au-dessus de la tête (mêmes colonnes que le dunk)
     private static final float[] MUR = {0, -175, 0, -175, 0, -10, 25, 0, 8, 0, 8, -10, 25};
 
+    static void grandir(UUID id, int niveau) {
+        Taille.CLIENT.put(id, niveau);
+        var monde = Minecraft.getInstance().level;
+        var j = monde == null ? null : monde.getPlayerByUUID(id);
+        if (j != null) j.refreshDimensions();
+    }
+
+    private static boolean agrandi = false;
+
     static void leverBras(UUID id) {
         var monde = Minecraft.getInstance().level;
         var j = monde == null ? null : monde.getPlayerByUUID(id);
@@ -96,6 +105,9 @@ public class AnimCorps {
             }
         }
     }
+
+    /** Degrés vers l'avant pendant la course. */
+    static float inclinaison(float force, float sprint) { return 4 * force + 32 * sprint; }
 
     static boolean court(Player j) {
         return !Reseau.DUNKS.contains(j.getUUID()) && !ETATS.containsKey(j.getUUID()) && j.onGround() && !j.isPassenger() && !j.isCrouching()
@@ -187,6 +199,11 @@ public class AnimCorps {
         m.rightPants.skipDraw = cache; m.leftPants.skipDraw = cache;
     }
 
+    private static void tete(PlayerModel<?> m, boolean cache) {
+        m.head.skipDraw = cache; m.hat.skipDraw = cache;
+        m.body.skipDraw = cache; m.jacket.skipDraw = cache;
+    }
+
     private static void cacherBras(PlayerModel<?> m, boolean droite, boolean cache) {
         (droite ? m.rightArm : m.leftArm).skipDraw = cache;
         (droite ? m.rightSleeve : m.leftSleeve).skipDraw = cache;
@@ -195,6 +212,17 @@ public class AnimCorps {
     @SubscribeEvent
     public static void avant(RenderPlayerEvent.Pre e) {
         Player j = e.getEntity();
+        float taille = Taille.facteur(j);
+        agrandi = taille > 1f;
+        if (agrandi) {
+            e.getPoseStack().pushPose();
+            e.getPoseStack().scale(taille, taille, taille);
+        }
+        if (Tenues.porteUnSkin(j)) {  // le skin d'origine est caché : CoucheMembres dessine le skin acheté
+            var m = e.getRenderer().getModel();
+            cacher(m, true);
+            tete(m, true);
+        }
         float[] p = pose(j, e.getPartialTick());
         pousse = p != null;
         if (!pousse) {
@@ -210,7 +238,7 @@ public class AnimCorps {
                 float yaw = Mth.rotLerp(e.getPartialTick(), j.yBodyRotO, j.yBodyRot);
                 ps.translate(0, 0.75 + Math.abs(Math.sin(phase)) * (0.03 + 0.07 * s2) * force, 0);
                 ps.mulPose(Axis.YP.rotationDegrees(-yaw));
-                ps.mulPose(Axis.XP.rotationDegrees(-3 * force - 17 * s2));
+                ps.mulPose(Axis.XP.rotationDegrees(inclinaison(force, s2)));
                 ps.mulPose(Axis.YP.rotationDegrees(yaw));
                 ps.translate(0, -0.75, 0);
             } else if (dribble(j)) cacherBras(e.getRenderer().getModel(), dribbleADroite(j), true);
@@ -234,12 +262,18 @@ public class AnimCorps {
     public static void apres(RenderPlayerEvent.Post e) {
         var m = e.getRenderer().getModel();
         cacher(m, false);
+        tete(m, false);
         if (penche) {
             penche = false;
             e.getPoseStack().popPose();
         }
-        if (!pousse) return;
-        pousse = false;
-        e.getPoseStack().popPose();
+        if (pousse) {
+            pousse = false;
+            e.getPoseStack().popPose();
+        }
+        if (agrandi) {
+            agrandi = false;
+            e.getPoseStack().popPose();
+        }
     }
 }
