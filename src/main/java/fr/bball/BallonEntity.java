@@ -1,0 +1,95 @@
+package fr.bball;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraftforge.network.NetworkHooks;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+
+public class BallonEntity extends ThrowableItemProjectile {
+    private Vec3 depart;
+
+    public BallonEntity(EntityType<? extends BallonEntity> type, Level level) { super(type, level); }
+    public BallonEntity(EntityType<? extends BallonEntity> type, LivingEntity owner, Level level) {
+        super(type, owner, level);
+        depart = owner.position();
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() { return NetworkHooks.getEntitySpawningPacket(this); }
+
+    @Override protected Item getDefaultItem() { return Basket.BALLON.get(); }
+    @Override protected float getGravity() { return 0.05f; }
+
+    @Override
+    public void tick() {
+        Vec3 avant = position();
+        super.tick();
+        if (level().isClientSide || isRemoved()) return;
+        Vec3 apres = position();
+        for (int y = (int) Math.floor(apres.y) - 1; y <= (int) Math.floor(avant.y); y++) {
+            double cercle = y + 0.8;
+            if (avant.y > cercle && apres.y <= cercle) {
+                Vec3 p = avant.lerp(apres, (avant.y - cercle) / (avant.y - apres.y));
+                BlockPos pos = BlockPos.containing(p.x, y + 0.5, p.z);
+                Block bloc = level().getBlockState(pos).getBlock();
+                if (bloc == Basket.PANIER_ROUGE.get()) { panier("bleu", pos); return; }
+                if (bloc == Basket.PANIER_BLEU.get()) { panier("rouge", pos); return; }
+            }
+        }
+        if (tickCount > 200) tomber();
+    }
+
+    private void panier(String equipe, BlockPos pos) {
+        MinecraftServer s = level().getServer();
+        int pts = depart != null && Math.hypot(depart.x - pos.getX() - 0.5, depart.z - pos.getZ() - 0.5) > 9 ? 3 : 2;
+        level().playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1f, 1f);
+        tomber();
+        var src = s.createCommandSourceStack().withSuppressedOutput();
+        s.getCommands().performPrefixedCommand(src, "scoreboard players set #pts bb " + pts);
+        s.getCommands().performPrefixedCommand(src, "execute if score #jeu bb matches 1 run function bball:marque_" + equipe);
+    }
+
+    private void tomber() {
+        ItemEntity item = new ItemEntity(level(), getX(), getY(), getZ(), new ItemStack(Basket.BALLON.get()));
+        item.setPickUpDelay(8);
+        item.setGlowingTag(true);
+        level().addFreshEntity(item);
+        discard();
+    }
+
+    @Override
+    protected void onHitBlock(BlockHitResult hit) {
+        super.onHitBlock(hit);
+        Vec3 v = getDeltaMovement();
+        Direction.Axis axe = hit.getDirection().getAxis();
+        setDeltaMovement(
+                axe == Direction.Axis.X ? -v.x * 0.6 : v.x * 0.8,
+                axe == Direction.Axis.Y ? -v.y * 0.65 : v.y * 0.8,
+                axe == Direction.Axis.Z ? -v.z * 0.6 : v.z * 0.8);
+        if (!level().isClientSide) {
+            level().playSound(null, blockPosition(), SoundEvents.SLIME_BLOCK_HIT, SoundSource.PLAYERS, 1f, 0.8f);
+            if (hit.getDirection() == Direction.UP && Math.abs(v.y) < 0.25) tomber();
+        }
+    }
+
+    @Override
+    protected void onHitEntity(EntityHitResult hit) {
+        if (!level().isClientSide && hit.getEntity() instanceof Player) tomber();
+    }
+}

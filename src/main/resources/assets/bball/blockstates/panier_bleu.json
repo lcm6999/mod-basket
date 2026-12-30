@@ -1,0 +1,20 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "bball:block/panier_bleu",
+   "y": 0
+  },
+  "facing=east": {
+   "model": "bball:block/panier_bleu",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "bball:block/panier_bleu",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "bball:block/panier_bleu",
+   "y": 270
+  }
+ }
+}

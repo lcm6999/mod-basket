@@ -1,0 +1,1 @@
+{"criteria": {"h": {"trigger": "minecraft:entity_hurt_player", "conditions": {"damage": {"source_entity": {"type": "minecraft:player"}}}}}, "rewards": {"function": "bball:vol"}}
