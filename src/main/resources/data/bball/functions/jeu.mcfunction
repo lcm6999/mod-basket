@@ -12,4 +12,4 @@ execute if entity @e[type=item,nbt={Item:{id:"bball:ballon"}}] run scoreboard pl
 execute if entity @e[type=bball:ballon_lance] run scoreboard players set #perdu bb 0
 execute if score #perdu bb matches 60.. run function bball:balle
 execute if score #sol bb matches 200.. run function bball:balle
-execute at @e[type=marker,tag=bb_centre] as @e[type=item,nbt={Item:{id:"bball:ballon"}},distance=20..] run function bball:balle
+execute at @e[type=marker,tag=bb_centre] as @e[type=item,nbt={Item:{id:"bball:ballon"}},distance=28..] run function bball:balle

@@ -57,7 +57,10 @@ public class BallonEntity extends ThrowableItemProjectile {
 
     private void panier(String equipe, BlockPos pos) {
         MinecraftServer s = level().getServer();
-        int pts = depart != null && Math.hypot(depart.x - pos.getX() - 0.5, depart.z - pos.getZ() - 0.5) > 9 ? 3 : 2;
+        boolean axeX = level().getBlockState(pos).getValue(PanierBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.X;
+        double dx = depart == null ? 0 : depart.x - pos.getX() - 0.5;
+        double dz = depart == null ? 0 : depart.z - pos.getZ() - 0.5;
+        int pts = Math.hypot(dx, dz) > 10.5 || Math.abs(axeX ? dz : dx) > 9.5 ? 3 : 2;
         level().playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1f, 1f);
         tomber();
         var src = s.createCommandSourceStack().withSuppressedOutput();
