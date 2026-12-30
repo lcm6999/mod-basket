@@ -200,20 +200,24 @@ public class BallonEntity extends ThrowableItemProjectile {
         for (Player j : level().players()) {
             if (j.isSpectator() || (j == getOwner() && tickCount < 10)) continue;
             boolean saute = !j.onGround();
+            boolean contre = saute && Contre.brasLeves(j) && j != getOwner() && !j.getUUID().equals(cible)
+                    && !(getOwner() != null && j.getTeam() != null && j.getTeam() == getOwner().getTeam());
             // en sautant, les bras montent plus haut
             // un ballon qui retombe s'attrape de plus loin
             boolean retombe = getDeltaMovement().y < 0;
-            double portee = retombe ? 0.9 : saute ? 0.6 : 0.4;
+            double portee = contre ? 1.1 : retombe ? 0.9 : saute ? 0.6 : 0.4;
             var zone = j.getBoundingBox().inflate(portee, 0.3, portee)
-                    .expandTowards(0, retombe || saute ? 0.8 : 0.2, 0);
+                    .expandTowards(0, contre ? 1.4 : retombe || saute ? 0.8 : 0.2, 0);
             if (!zone.contains(a) && !zone.contains(b) && zone.clip(a, b).isEmpty()) continue;
             Vec3 v = getDeltaMovement();
-            if (saute && v.y > 0 && j != getOwner() && !j.getUUID().equals(cible)) {
+            if (contre) {
                 apresContre = 10;
                 rebond(-v.x * 0.4, -0.2, -v.z * 0.4);
                 j.displayClientMessage(net.minecraft.network.chat.Component.literal("CONTRE !"), true);
                 return true;
             }
+            // un tir qui monte ne s'attrape pas en sautant : il faut lever les bras (A)
+            if (saute && v.y > 0 && j != getOwner() && !j.getUUID().equals(cible)) continue;
             if (j.getInventory().contains(new ItemStack(Basket.BALLON.get())) || !j.getInventory().getItem(0).isEmpty()) continue;
             j.getInventory().setItem(0, new ItemStack(Basket.BALLON.get()));
             j.getInventory().selected = 0;

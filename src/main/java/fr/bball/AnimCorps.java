@@ -46,6 +46,16 @@ public class AnimCorps {
     private static final Map<UUID, Etat> ETATS = new HashMap<>();
     private static boolean pousse = false, penche = false;
 
+    private static final Map<UUID, Integer> BRAS = new HashMap<>();
+    // bras tendus au-dessus de la tête (mêmes colonnes que le dunk)
+    private static final float[] MUR = {0, -175, 0, -175, 0, -10, 25, 0, 8, 0, 8, -10, 25};
+
+    static void leverBras(UUID id) {
+        var monde = Minecraft.getInstance().level;
+        var j = monde == null ? null : monde.getPlayerByUUID(id);
+        if (j != null) BRAS.put(id, j.tickCount);
+    }
+
     static boolean tientBallon(Player j, InteractionHand main) {
         return j.getItemInHand(main).getItem() == Basket.BALLON.get();
     }
@@ -137,6 +147,8 @@ public class AnimCorps {
         Integer saut = DUNK_DEBUT.get(j.getUUID());
         if (saut != null) return courbe(DUNK, Math.max(0, j.tickCount + partial - saut));
         if (Reseau.DUNKS.contains(j.getUUID())) return courbe(DUNK, 0);
+        Integer bras = BRAS.get(j.getUUID());
+        if (bras != null && j.tickCount >= bras && j.tickCount - bras < Contre.DUREE) return MUR;
         Etat s = ETATS.get(j.getUUID());
         if (s == null) return null;
         return courbe((s.charge ? CHARGE : LACHER)[s.style], Math.max(0, j.tickCount + partial - s.debut));

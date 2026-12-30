@@ -16,6 +16,8 @@ public class MenuEvents {
     static final KeyMapping DRIBBLE = new KeyMapping("Dribbler (maintenir)", InputConstants.KEY_R, "Basket");
     static final KeyMapping DUNK = new KeyMapping("Dunk", InputConstants.KEY_V, "Basket");
     static final KeyMapping PASSE = new KeyMapping("Passe", InputConstants.KEY_G, "Basket");
+    // touche A d'un clavier français (nommée Q par Minecraft)
+    static final KeyMapping CONTRE = new KeyMapping("Contrer (lever les bras)", InputConstants.KEY_Q, "Basket");
     private static boolean aOuvrir = false;
     private static boolean dribblait = false;
     private static int attente = 0;
@@ -36,6 +38,7 @@ public class MenuEvents {
             Reseau.CANAL.sendToServer(new Reseau.Dribble(mc.player.getUUID(), dribble));
         }
         if (PASSE.consumeClick() && mc.screen == null) Reseau.CANAL.sendToServer(new Reseau.Passer());
+        if (CONTRE.consumeClick() && mc.screen == null) Reseau.CANAL.sendToServer(new Reseau.Lever());
         if (attente > 0 && mc.screen == null && --attente == 0) aOuvrir = true;
         boolean touche = TOUCHE.consumeClick();
         if ((aOuvrir || touche) && mc.screen == null) {
@@ -47,6 +50,6 @@ public class MenuEvents {
     @Mod.EventBusSubscriber(modid = "bball", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static class Touches {
         @SubscribeEvent
-        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); e.register(DUNK); e.register(PASSE); }
+        public static void enregistrer(RegisterKeyMappingsEvent e) { e.register(TOUCHE); e.register(DRIBBLE); e.register(DUNK); e.register(PASSE); e.register(CONTRE); }
     }
 }

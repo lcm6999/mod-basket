@@ -27,6 +27,8 @@ public class Reseau {
 
     record Fiche(int[] valeurs) {}
     record Passer() {}
+    record Lever() {}
+    record Bras(UUID joueur) {}
     record Vote(int a, int b, int c) {}
     record Score(int rouge, int bleu, int mode) {}
     /** Côté client : dernier score reçu (mode -1 = pas de match). */
@@ -53,6 +55,23 @@ public class Reseau {
                     c.enqueueWork(() -> { if (c.getSender() != null) Passe.faire(c.getSender()); });
                     c.setPacketHandled(true);
                 });
+        CANAL.registerMessage(6, Lever.class,
+                (m, buf) -> {},
+                buf -> new Lever(),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> { if (c.getSender() != null) Contre.lever(c.getSender()); });
+                    c.setPacketHandled(true);
+                });
+        CANAL.registerMessage(7, Bras.class,
+                (m, buf) -> buf.writeUUID(m.joueur()),
+                buf -> new Bras(buf.readUUID()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                            net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () -> AnimCorps.leverBras(m.joueur())));
+                    c.setPacketHandled(true);
+                });
         CANAL.registerMessage(2, Vote.class,
                 (m, buf) -> { buf.writeInt(m.a()); buf.writeInt(m.b()); buf.writeInt(m.c()); },
                 buf -> new Vote(buf.readInt(), buf.readInt(), buf.readInt()),
@@ -67,7 +86,12 @@ public class Reseau {
                 buf -> new Score(buf.readInt(), buf.readInt(), buf.readInt()),
                 (m, ctx) -> {
                     var c = ctx.get();
-                    c.enqueueWork(() -> score = m);
+                    c.enqueueWork(() -> {
+                        boolean fini = score.mode() >= 0 && m.mode() < 0;
+                        score = m;
+                        if (fini) net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                                net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () -> MenuEvents.ouvrirBientot());
+                    });
                     c.setPacketHandled(true);
                 });
         CANAL.registerMessage(1, Saut.class,
